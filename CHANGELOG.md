@@ -5,6 +5,27 @@ All notable changes to this repository are documented here (newest first).
 ## [Unreleased]
 
 ### Added
+- **The editor as a design tool** (2026-12-07). Every action can be reached more than one way, and every way says about the others: the toolbar, the right-button menu, the command palette (Ctrl+K, type what you want to do), the keys
+  (`?` lists them all, grouped), the inspector, the status bar. One list of 46 commands (`Commands.fs`: Edit 16, Arrange 12, View 10, File 6, Help 2) drives all of them, so a command added there is in every place at once, with its
+  key shown, disabled when it does not apply, and checked when it is a switch.
+  - **Selecting**: click, Shift+click, a box dragged on the empty surface, Ctrl+A, Ctrl+Shift+A, Escape; a group is picked whole.
+  - **Moving and shaping**: drag, the arrow keys (Shift: one grid step), eight resize handles and a rotation handle on the frame, a readout of the size; moves and sizes are pulled to the other elements' edges and centres
+    with the guide drawn (`Interact.Design`), and to the 8 px grid; the inspector has numeric fields with steppers for the exact value.
+  - **Arranging**: align (six ways), distribute (two), group and ungroup, order (front, back, forward, backward), lock, hide.
+  - **The view**: zoom at the pointer (Ctrl + wheel), `+` and `-`, `0` to fit the page, `1` for 100 %, `2` to the selection, pan (Space + drag, the middle button), rulers with a mark at the pointer, grid, snapping, the light or dark design
+    theme, and *Preview* (P) in which the elements work.
+  - **Clipboard and files**: copy, cut, paste and duplicate (the system clipboard carries a document of elements, so it works between tabs), open and save a document as JSON, the generated F# on screen and on the clipboard;
+    the document is kept in the browser's storage and is there after a reload.
+  - **Layers and inspector**: the layer list with visibility and lock per row; the inspector shows the page when nothing is selected, and the properties of the selection otherwise.
+  - Checks, measured 2026-12-07: the session test has 102 (through the real hit tester and key path, under .NET and as WebAssembly), the Chromium test 73 (pixels, cursors, keys, the wheel, the clipboard keys, a reload, typing
+    every kind of character into the inspector). The module is 620 202 bytes (not stripped).
+
+### Fixed
+- **The cursor follows the state, not the pointer's previous event** (fsharp-wasm-graphics 16031f0): the canvas host read the cursor from the scene that the last event met, so the move cross over an element showed only
+  after the next movement. `Hit.Dispatcher.CursorIn` answers for the scene of the moment and the host asks it after a frame that an event made necessary. Found by the Chromium test.
+- **The pointer stays where it is on the screen when the rulers go or the preview begins** (they move the corner the surface's coordinates start at by 20 px): the mark in the ruler and the readout in the status bar were 20 px
+  off until the next movement. A check in the session test that fails without it.
+
 - **Typing into the text of an element on the surface**: a second click on the selected element (or F2) puts a caret after its text and what is typed goes into it, with Backspace taking a character and not the
   element; Enter and Escape end it, and so does selecting another element. The typing is one step of the undo log. 11 more checks in the session test.
 - **Layers**: the elements in the order they are stacked, the one in front first, as a list under the palette. A click on a row selects the element; dragged, it goes elsewhere in the stack (a mark between two rows

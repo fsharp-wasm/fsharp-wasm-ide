@@ -1,36 +1,139 @@
 namespace FSharp.Wasm.Ide.WidgetEditor
 
+open System
 open FSharp.Math
+open FSharp.Wasm.Edit
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
-open FSharp.Graphics.Tea
 open FSharp.Graphics.Widgets
 
-/// Hosts the TEA program. The scene's event handlers call `Dispatch`, which runs `update`
-/// immediately; the next frame's `Build` renders the new model.
-type App(text: ITextEngine) =
-    let mutable model = fst (Model.init ())
-    let mutable version = 0
+/// What the editor asks of the platform.  The model is pure and asks by messages (`SaveFile`, `CopyJson`, ...); the application answers them with these, so that the same program runs under a
+/// headless test (`Effects.none`) and in the browser (local storage, a download, the clipboard).
+type Effects =
+    { /// Keeps the document between sessions; called after every change of the elements.
+      Remember: string -> unit
+      /// The document `Remember` kept, or "".
+      Recall: unit -> string
+      /// Gives the person a file: its name and its text.
+      Download: string -> string -> unit
+      /// Puts text on the system clipboard.
+      Copy: string -> unit
+      /// Reads the system clipboard: the text reaches the callback, possibly later, "" when it cannot be read.
+      Read: (string -> unit) -> unit
+      /// Asks the person for a document file: its text reaches the callback, later; never when the dialog is cancelled.
+      Pick: (string -> unit) -> unit }
 
-    let program : Program<Model, Msg> =
-        { Init = Model.init
-          Update = Model.update
-          View = fun m -> View.view { Theme = Theme.dark; Text = text; State = m.Ui; Time = 0.0f
-                                      Lift = UiMsg; Send = ignore } (Vec2.create 1280.0f 800.0f) m }
+module Effects =
+    let none : Effects = { Remember = ignore; Recall = (fun () -> ""); Download = (fun _ _ -> ()); Copy = ignore; Read = (fun k -> k ""); Pick = ignore }
+
+/// Hosts the program: the model changes in `Dispatch`, which the handlers of the scene call, and the next frame's `Build` draws it.  A key, a typed text or a chord is first read as a command
+/// (the list in `Commands` is the one place that knows the keys) unless the person is typing into a text.
+type App(text: ITextEngine, effects: Effects) =
+    let mutable model : Model = fst (Model.init ())
+    let mutable version = 0
+    /// The toast on show and the time it was first drawn: it goes after a few seconds.
+    let mutable toastSeen : (string * float32) option = None
+
+    let measuring () : Ui<Msg> = { Theme = Theme.dark; Text = text; State = UiState.empty; Time = 0.0f; Lift = UiMsg; Send = ignore }
+
+    do
+        // the document of the last session, when there is one; it is the starting point, not a step to undo
+        match Persist.documentOfJson (effects.Recall ()) with
+        | Some (page, nodes) when not nodes.IsEmpty ->
+            let loaded, _ = Model.update (Nodes.env (measuring ())) model (LoadDocument(page, nodes))
+            model <- { loaded with History = History.create 200 }
+        | _ -> ()
 
     member _.Model = model
     /// Counts the messages `update` has seen: a host that draws only what changed compares it between frames.
     member _.Version = version
-    member _.Program = program
+    /// A toast is on show: the host draws every frame until it is gone.
+    member _.Animating = model.Toast.IsSome
 
-    member _.Dispatch(msg: Msg) =
-        let m', _cmd = Model.update model msg
-        model <- m'
+    member this.Ui(time: float32) : Ui<Msg> =
+        { Theme = Theme.dark; Text = text; State = model.Ui; Time = time; Lift = UiMsg; Send = this.Dispatch }
+
+    member this.Env : Env = Nodes.env (this.Ui 0.0f)
+
+    /// The document as text: what is downloaded, copied and kept.
+    member _.Document() : string = Persist.documentToJson model.Page model.Nodes
+
+    /// The F# code of the design.
+    member this.Code() : string = String.Join("\n", Export.generate this.Env.Size model)
+
+    /// One message into the model, and the document kept when it changed.
+    member this.Step(msg: Msg) =
+        let before = model
+        let after, _ = Model.update this.Env before msg
+        model <- after
         version <- version + 1
+        if after.Nodes <> before.Nodes || after.Page <> before.Page then effects.Remember(this.Document())
 
-    /// The scene of the current model for a canvas of `size`; `time` (milliseconds) drives the caret and other animations.
+    /// A document of this editor as text: it replaces the page and the elements (one step to undo), or says why it did not.
+    member this.Load(text: string, otherwise: string) =
+        match Persist.documentOfJson text with
+        | Some (page, nodes) -> this.Step(LoadDocument(page, nodes)); this.Step(Notify "Document opened")
+        | None -> this.Step(Notify otherwise)
+
+    /// A message with its effects: what the model only asks for is done here.
+    member this.Apply(msg: Msg) =
+        match msg with
+        | SaveFile ->
+            effects.Download "widget-editor.json" (this.Document())
+            this.Step(Notify "Document downloaded as widget-editor.json")
+        | CopyJson ->
+            effects.Copy(this.Document())
+            this.Step(Notify "Document copied as JSON")
+        | CopyCode ->
+            effects.Copy(this.Code())
+            this.Step(Notify "F# code copied")
+        | OpenFile -> effects.Pick(fun t -> this.Load(t, "The file holds no document of this editor"))
+        | PasteDocument -> effects.Read(fun t -> this.Load(t, "The clipboard holds no document: copy one with “Copy document as JSON”"))
+        | Copy | Cut ->
+            this.Step msg
+            effects.Copy(Persist.clipboardJson model.Clipboard)
+        | Paste ->
+            // what another tab copied is on the system clipboard; otherwise what was copied here
+            effects.Read(fun t ->
+                match Persist.nodesOfJson t with
+                | Some nodes when not nodes.IsEmpty -> this.Step(PasteNodes nodes)
+                | _ -> this.Step Paste)
+        | _ -> this.Step msg
+
+    /// What a key, a typed text or a chord stands for: a command when the person is not typing, the text or the key otherwise.
+    member this.Dispatch(msg: Msg) =
+        let m = model
+        match msg with
+        | Chord c ->
+            (match Commands.resolve m c with
+             | Some command -> this.Apply command
+             | None -> ())
+        | Key "Enter" when m.Palette.IsSome ->
+            let hits, lit = Chrome.paletteHits m
+            this.Apply ClosePalette
+            (match List.tryItem lit hits with
+             | Some c when c.Enabled m -> this.Apply(c.Run m)
+             | _ -> ())
+        | Key k when not (Model.typing m) ->
+            (match Commands.resolve m k with
+             | Some command -> this.Apply command
+             | None -> this.Apply msg)
+        | Typed t when not (Model.typing m) ->
+            (match Commands.resolve m t with
+             | Some command -> this.Apply command
+             | None -> ())
+        | _ -> this.Apply msg
+
+    /// The scene of the current model for a window of `size`; `time` (milliseconds) drives the caret and the life of a toast.
     member this.Build(time: float32, size: Vec2) : Scene =
-        let ui : Ui<Msg> =
-            { Theme = Theme.dark; Text = text; State = model.Ui; Time = time
-              Lift = UiMsg; Send = this.Dispatch }
-        View.view ui size model
+        // the surface is the window without the panels: the model fits the page to it the first time it is known
+        let canvas = Layout.canvas size model
+        let surface = Vec2.create canvas.W canvas.H
+        if model.Surface <> surface then this.Step(Resized surface)
+        (match model.Toast with
+         | Some t ->
+            (match toastSeen with
+             | Some (seen, at) when seen = t -> if time - at > 2600.0f then this.Step ClearToast
+             | _ -> toastSeen <- Some (t, time))
+         | None -> toastSeen <- None)
+        View.view (this.Ui time) size model

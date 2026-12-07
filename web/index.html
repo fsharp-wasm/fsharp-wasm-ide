@@ -25,8 +25,9 @@
   <main class="container">
     <article id="status-banner"><p id="status">Loading…</p></article>
     <canvas id="gfx" tabindex="0" aria-label="Widget editor canvas"></canvas>
-    <p class="hint">Add elements from the palette, drag them on the surface, edit text, width and value in the inspector, switch to
-      <em>Preview</em> to use them, and open <em>Code</em> to see the F# the layout exports to.
+    <p class="hint">Click an element in the palette or drag it onto the surface; select with a click, Shift+click or a box; drag, resize and rotate with the handles (they snap to the other elements and the grid); zoom with
+      Ctrl + wheel, pan with Space + drag. Every action has several ways: the toolbar, the right-button menu, <kbd>Ctrl</kbd>+<kbd>K</kbd> (type what you want to do) and its key, and <kbd>?</kbd> lists all keys.
+      <em>Preview</em> (P) uses the elements, <em>Code</em> shows the F# the layout exports to; your document stays in this browser.
       Build the module first: <code>bash build/build.sh</code>, then <code>bash build/serve.sh</code>.</p>
   </main>
   <script type="module">

@@ -16,5 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="../WidgetEditor/FSharp.Wasm.Ide.WidgetEditor.fsproj" />
     <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.Canvas/FSharp.Graphics.Canvas.fsproj" />
+    <ProjectReference Include="../../lib/runtime/src/FSharpWasmRuntime.fsproj" />
   </ItemGroup>
 </Project>
