@@ -25,4 +25,6 @@
   window.shots = {};
   window.snap = (id) => { window.shots[id] = picture(id); };
   window.compareSnaps = (tolerance) => same(window.shots.a, window.shots.b, tolerance);
+  // a number that tells two pictures apart (the test asks that a step that opens something changed the picture at all)
+  window.fingerprint = (id) => { const p = picture(id); let h = 2166136261; for (let i = 0; i < p.data.length; i += 4) h = Math.imul(h ^ (p.data[i] + 3 * p.data[i + 1] + 7 * p.data[i + 2]), 16777619); return h >>> 0; };
 </script>
