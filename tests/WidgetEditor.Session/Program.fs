@@ -331,6 +331,14 @@ let main argv =
     click (centre (rectOf "search-pill"))
     check "the search field of the title bar opens it as well" ((m ()).Palette.IsSome)
     key "Escape"
+    // typing into an element's text and then asking for the palette: what is typed goes to the search, not into the element
+    app.Dispatch (BeginInline 2)
+    let before = (nodeOf 2).Text
+    chord "Ctrl+K"
+    typed "al"
+    check "with an element's text open, Ctrl+K still takes the typing for its search" ((m ()).Palette = Some { Query = "al"; Index = 0 } && (nodeOf 2).Text = before)
+    key "Escape"
+    app.Dispatch EndInline
     // the context menu
     app.Dispatch Deselect
     let c2 = centreOf 2

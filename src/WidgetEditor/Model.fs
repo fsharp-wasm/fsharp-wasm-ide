@@ -599,12 +599,12 @@ module Model =
     let typing (m: Model) : bool =
         m.Inline.IsSome || m.Palette.IsSome || m.IconPicker.IsSome || m.Ui.Focus = Some "insp-text" || m.Ui.Focus = Some "insp-icons"
 
-    /// The text being typed: the element's, the palette's query or the filter of the icon list.
+    /// The text being typed: what is on top takes it (the palette's query, the filter of the icon list), then the element's own text, then the inspector's field.
     let private typeInto (apply: string -> string) (m: Model) : Model =
-        match m.Inline, m.Palette, m.IconPicker, m.Ui.Focus, single m with
-        | Some id, _, _, _, _ -> mapNode id (fun n -> { n with Text = apply n.Text }) m
-        | _, Some p, _, _, _ -> { m with Palette = Some { Query = apply p.Query; Index = 0 } }
-        | _, _, Some q, _, _ -> { m with IconPicker = Some (apply q) }
+        match m.Palette, m.IconPicker, m.Inline, m.Ui.Focus, single m with
+        | Some p, _, _, _, _ -> { m with Palette = Some { Query = apply p.Query; Index = 0 } }
+        | _, Some q, _, _, _ -> { m with IconPicker = Some (apply q) }
+        | _, _, Some id, _, _ -> mapNode id (fun n -> { n with Text = apply n.Text }) m
         | _, _, _, Some "insp-text", Some n -> mapNode n.Id (fun n -> { n with Text = apply n.Text }) m
         | _ -> m
 
