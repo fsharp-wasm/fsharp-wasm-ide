@@ -6,7 +6,7 @@ open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.SceneDsl
 open FSharp.Graphics.Icons
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 
 /// How an element looks: the widget of the toolkit it stands for, built the way the exported code builds it.
 module Nodes =

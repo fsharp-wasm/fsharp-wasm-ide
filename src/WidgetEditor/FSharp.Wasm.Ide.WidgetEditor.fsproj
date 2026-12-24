@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The widget editor: a TEA application written with the Widgets library of fsharp-wasm-graphics — a palette, a design
+  <!-- The widget editor: a TEA application written with the widgets of fsharp-wasm-gui — a palette, a design
        surface, an inspector, a preview and an export to F#.  Library only: no host, no drawing; the browser module
        (../WidgetEditor.Browser) and the headless session test (../../tests/WidgetEditor.Session) plug it in.  Written in
        the subset fsharp-wasm compiles, so the same sources run under .NET and as WebAssembly GC. -->
@@ -30,6 +30,6 @@
     <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.Interact/FSharp.Graphics.Interact.fsproj" />
     <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.Tea/FSharp.Graphics.Tea.fsproj" />
     <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.SceneDsl/FSharp.Graphics.SceneDsl.fsproj" />
-    <ProjectReference Include="../../lib/graphics/src/FSharp.Graphics.Widgets/FSharp.Graphics.Widgets.fsproj" />
+    <ProjectReference Include="../../lib/gui/src/FSharp.Gui/FSharp.Gui.fsproj" />
   </ItemGroup>
 </Project>

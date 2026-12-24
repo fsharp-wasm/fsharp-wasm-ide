@@ -4,7 +4,7 @@ open FSharp.Math
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.SceneDsl
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 
 /// The window: the panels of `Panels` around the design surface of `Surface`, and over them what opens on top (the context menu, the command palette, the list of keys, the toast).
 module View =

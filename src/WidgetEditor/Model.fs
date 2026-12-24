@@ -6,7 +6,7 @@ open FSharp.Wasm.Data
 open FSharp.Wasm.Edit
 open FSharp.Graphics.Interact
 open FSharp.Graphics.Tea
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 
 type Kind =
     | KButton | KLabel | KHeading | KToggle | KCheck | KSlider | KText | KProgress | KCard | KDivider | KBox | KIcon
@@ -88,7 +88,6 @@ type Target =
 /// What an open context menu lists: the ids of commands, `"-"` for a rule.
 type Menu = { At: Vec2; Entries: string list }
 
-type PaletteState = { Query: string; Index: int }
 
 type Model =
     { Nodes: Node list
@@ -602,7 +601,6 @@ module Model =
     /// The text being typed: what is on top takes it (the palette's query, the filter of the icon list), then the element's own text, then the inspector's field.
     let private typeInto (apply: string -> string) (m: Model) : Model =
         match m.Palette, m.IconPicker, m.Inline, m.Ui.Focus, single m with
-        | Some p, _, _, _, _ -> { m with Palette = Some { Query = apply p.Query; Index = 0 } }
         | _, Some q, _, _, _ -> { m with IconPicker = Some (apply q) }
         | _, _, Some id, _, _ -> mapNode id (fun n -> { n with Text = apply n.Text }) m
         | _, _, _, Some "insp-text", Some n -> mapNode n.Id (fun n -> { n with Text = apply n.Text }) m
@@ -611,13 +609,7 @@ module Model =
     let private key (env: Env) (m: Model) (k: string) : Model =
         let step = if m.Mods.Shift then grid else 1.0f
         match m.Palette, m.Inline with
-        | Some p, _ ->
-            (match k with
-             | "Escape" -> { m with Palette = None }
-             | "Up" -> { m with Palette = Some { p with Index = max 0 (p.Index - 1) } }
-             | "Down" -> { m with Palette = Some { p with Index = p.Index + 1 } }
-             | "Tab" | "Enter" -> m
-             | _ -> typeInto (TextEdit.apply m.Ui.Shift k) m)
+        | Some p, _ -> { m with Palette = Palette.step m.Ui.Shift k p }
         | None, Some _ ->
             (match k with
              | "Enter" | "Escape" -> { m with Inline = None }
@@ -847,7 +839,7 @@ module Model =
         | ScrollLayers v -> { m with LayersScroll = v }
         | OpenMenu (at, entries) -> { m with Menu = Some { At = at; Entries = entries } }
         | CloseMenu -> { m with Menu = None }
-        | OpenPalette -> { m with Palette = Some { Query = ""; Index = 0 }; Menu = None; Help = false }
+        | OpenPalette -> { m with Palette = Some Palette.start; Menu = None; Help = false }
         | ClosePalette -> { m with Palette = None }
         | PaletteMove by -> (match m.Palette with Some p -> { m with Palette = Some { p with Index = max 0 (p.Index + by) } } | None -> m)
         | OpenHelp -> { m with Help = true; Menu = None; Palette = None }
@@ -855,7 +847,10 @@ module Model =
         | Notify text -> { m with Toast = Some text }
         | ClearToast -> { m with Toast = None }
         | Key k -> key env m k
-        | Typed text -> typeInto (TextEdit.typed text) m
+        | Typed text ->
+            (match m.Palette with
+             | Some p -> { m with Palette = Some(Palette.text text p) }
+             | None -> typeInto (TextEdit.typed text) m)
         // the shortcuts are the application's (the commands know them): a chord that reaches the model unresolved does nothing
         | Chord _ -> m
 

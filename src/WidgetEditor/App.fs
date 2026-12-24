@@ -5,7 +5,7 @@ open FSharp.Math
 open FSharp.Wasm.Edit
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 
 /// What the editor asks of the platform.  The model is pure and asks by messages (`SaveFile`, `CopyJson`, ...); the application answers them with these, so that the same program runs under a
 /// headless test (`Effects.none`) and in the browser (local storage, a download, the clipboard).
@@ -105,21 +105,20 @@ type App(text: ITextEngine, effects: Effects) =
         let m = model
         match msg with
         | Chord c ->
-            (match Commands.resolve m c with
+            (match Commands.resolve EditorCommands.all m c with
              | Some command -> this.Apply command
              | None -> ())
         | Key "Enter" when m.Palette.IsSome ->
-            let hits, lit = Chrome.paletteHits m
             this.Apply ClosePalette
-            (match List.tryItem lit hits with
-             | Some c when c.Enabled m -> this.Apply(c.Run m)
+            (match Palette.key false EditorCommands.all m "Enter" m.Palette.Value with
+             | PaletteOutcome.Do command -> this.Apply command
              | _ -> ())
         | Key k when not (Model.typing m) ->
-            (match Commands.resolve m k with
+            (match Commands.resolve EditorCommands.all m k with
              | Some command -> this.Apply command
              | None -> this.Apply msg)
         | Typed t when not (Model.typing m) ->
-            (match Commands.resolve m t with
+            (match Commands.resolve EditorCommands.all m t with
              | Some command -> this.Apply command
              | None -> ())
         | _ -> this.Apply msg

@@ -2,7 +2,7 @@ namespace FSharp.Wasm.Ide.WidgetEditor
 
 open System
 open FSharp.Math
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 
 /// Turns the design into F# source that uses the Widgets library directly.
 module Export =
@@ -54,7 +54,7 @@ module Export =
           yield "open FSharp.Graphics.Scene"
           yield "open FSharp.Graphics.SceneDsl"
           yield "open FSharp.Graphics.Icons"
-          yield "open FSharp.Graphics.Widgets"
+          yield "open FSharp.Gui"
           yield ""
           yield sprintf "/// The page is %d x %d." (int m.Page.X) (int m.Page.Y)
           yield "let view (ui: Ui<'Msg>) : Scene ="

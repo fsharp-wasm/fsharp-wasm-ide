@@ -7,3 +7,6 @@
 [submodule "lib/fsharp-wasm-core"]
 	path = lib/fsharp-wasm-core
 	url = ../fsharp-wasm-core
+[submodule "lib/gui"]
+	path = lib/gui
+	url = ../fsharp-wasm-gui

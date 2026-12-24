@@ -5,7 +5,7 @@ open FSharp.Math
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.SceneDsl
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 open FSharp.Graphics.Interact
 
 /// Where things are in the window.  The host's layout (what size the surface has) and the view's drawing read the same numbers.
