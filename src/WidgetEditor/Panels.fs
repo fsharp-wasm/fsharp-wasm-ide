@@ -7,7 +7,7 @@ open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.SceneDsl
 open FSharp.Graphics.Icons
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 open FSharp.Graphics.Interact
 
 /// Where the command buttons of a panel are in the window, by the id of the control: what the tooltips are placed by.
@@ -143,7 +143,7 @@ module Panels =
             Group [ rectangle { bounds 0.0f 0.0f tileW tileH; radius 8.0f
                                 fill (if pressed then Color.withAlpha 0.25f th.Accent elif hover then th.SurfaceRaised else th.Background)
                                 stroke (if hover then th.Accent else th.Border) 1.0f }
-                    shift ((tileW - 22.0f) * 0.5f) 9.0f (Chrome.icon 22.0f (if hover then th.Focus else th.Text) (Commands.kindIcon k))
+                    shift ((tileW - 22.0f) * 0.5f) 9.0f (Chrome.icon 22.0f (if hover then th.Focus else th.Text) (EditorCommands.kindIcon k))
                     shift ((tileW - Ui.textWidth ui 10.0f name) * 0.5f) 38.0f (text ui 10.0f th.TextMuted name)
                     Ui.focusRing ui cid tileW tileH 8.0f ]
         let at (p: Vec2) = Vec2.add (Vec2.add paletteOrigin (Vec2.create r.X r.Y)) p
@@ -175,7 +175,7 @@ module Panels =
                     Group [ rectangle { bounds 0.0f 2.0f Layers.rowW (Layers.rowH - 4.0f); radius 6.0f
                                         fill (if selected then Color.withAlpha 0.22f th.Accent elif hover then th.SurfaceRaised else Color.Transparent)
                                         stroke (if selected then th.Accent else Color.Transparent) 1.0f }
-                            shift 52.0f ((Layers.rowH - 14.0f) * 0.5f) (Chrome.icon 14.0f ink (Commands.kindIcon n.Kind))
+                            shift 52.0f ((Layers.rowH - 14.0f) * 0.5f) (Chrome.icon 14.0f ink (EditorCommands.kindIcon n.Kind))
                             shift 74.0f ty (Text(Chrome.fit ui th.FontSize (Layers.rowW - 84.0f) label, Ui.textStyle ui th.FontSize ink)) ])
         let eye = plainButton ui ("layer-eye-" + string n.Id) ((if n.Hidden then "Show " else "Hide ") + label) 22.0f 14.0f (if n.Hidden then Lucide.eyeOff else Lucide.eye) (if n.Hidden then th.Focus else th.TextMuted) (fun () -> ui.Send(ToggleHidden n.Id))
         let lock = plainButton ui ("layer-lock-" + string n.Id) ((if n.Locked then "Unlock " else "Lock ") + label) 22.0f 14.0f (if n.Locked then Lucide.lock else Lucide.lockOpen) (if n.Locked then th.Focus else Color.withAlpha 0.45f th.TextMuted) (fun () -> ui.Send(ToggleLock n.Id))
@@ -262,7 +262,7 @@ module Panels =
         let size = (Nodes.env ui).Size n
         let angle = if n.Rotation < 0.0f then n.Rotation + 360.0f else n.Rotation
         let tones = Model.tones |> List.mapi (fun i name -> name, Nodes.tone design i)
-        [ yield Group [ Chrome.icon 20.0f th.Focus (Commands.kindIcon n.Kind)
+        [ yield Group [ Chrome.icon 20.0f th.Focus (EditorCommands.kindIcon n.Kind)
                         shift 28.0f 1.0f (text ui 15.0f th.Text (Kind.name n.Kind))
                         shift (Properties.Width - Chip.width ui ("#" + string n.Id)) 2.0f (Chip.view ui ("#" + string n.Id) th.Background th.TextMuted) ]
           if Kind.hasText n.Kind then yield Properties.text ui "insp-text" "Text" n.Text "(empty)"

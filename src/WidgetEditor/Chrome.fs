@@ -7,18 +7,24 @@ open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.SceneDsl
 open FSharp.Graphics.Icons
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 open FSharp.Graphics.Interact
 
 /// The editor's own controls: the buttons of the bars, the tooltips, the context menu, the command palette, the list of shortcuts and the toast.  Every one of them is drawn from the
-/// commands (`Commands.all`), so that a command looks and is named the same wherever it is offered.
+/// commands (`EditorCommands.all`), so that a command looks and is named the same wherever it is offered.
 module Chrome =
 
     let icon (size: float32) (color: Color) (ic: Icon) : Scene = IconScene.view size color ic
 
+    /// The icon of a command, drawn at a size in a colour (nothing when it has none).
+    let commandIcon (c: EditorCommand) (size: float32) (ink: Color) : Scene =
+        match c.Icon with
+        | Some draw -> draw size ink
+        | None -> Empty
+
     /// The command that a control of an id belongs to ("cmd-undo" belongs to "undo").
     let commandOf (controlId: string) : EditorCommand option =
-        if controlId.StartsWith "cmd-" then Commands.find (controlId.Substring 4) else None
+        if controlId.StartsWith "cmd-" then EditorCommands.find (controlId.Substring 4) else None
 
     /// A button with an icon for a command, `side` pixels square: it says what it does when the pointer rests on it (`tooltipFor`), it is dimmed when it cannot be done now, and lit when
     /// it is a switch that is on.
@@ -37,7 +43,7 @@ module Chrome =
         let ink = if active then th.Focus elif enabled then th.Text else th.TextMuted
         let body =
             Group [ rectangle { bounds 0.0f 0.0f side side; radius 7.0f; fill bg }
-                    shift ((side - glyph) * 0.5f) ((side - glyph) * 0.5f) (icon glyph ink c.Icon)
+                    shift ((side - glyph) * 0.5f) ((side - glyph) * 0.5f) (commandIcon c glyph ink)
                     (if enabled then Ui.focusRing ui id side side 7.0f else Empty) ]
         let act (a: SemanticAction) = match a with SemanticAction.Activate -> ui.Send(c.Run m) | _ -> ()
         let name = if c.Keys.IsEmpty then c.Title else c.Title + " (" + Commands.shortcut c + ")"
@@ -89,7 +95,7 @@ module Chrome =
 
     /// The buttons of a list of command ids, with `""` for a separator.
     let commands (ids: string list) : EditorCommand option list =
-        ids |> List.map (fun id -> if id = "" then None else Commands.find id)
+        ids |> List.map (fun id -> if id = "" then None else EditorCommands.find id)
 
     // ---- text that has to fit ---------------------------------------------------------------------
 
@@ -124,7 +130,7 @@ module Chrome =
     /// The menu of commands at a point of the window: a row for each (icon, name, key), a rule for each `"-"`.  What cannot be done now is dimmed and does nothing.  A click anywhere else closes it.
     let contextMenu (ui: Ui<Msg>) (m: Model) (win: Vec2) (at: Vec2) (entries: string list) : Scene =
         let th = ui.Theme
-        let items = entries |> List.map (fun e -> if e = "-" then None else Commands.find e)
+        let items = entries |> List.map (fun e -> if e = "-" then None else EditorCommands.find e)
         let labelW (c: EditorCommand) = Ui.textWidth ui 13.0f c.Title + (if c.Keys.IsEmpty then 0.0f else Ui.textWidth ui 11.0f (Commands.shortcut c) + 24.0f)
         let w = (items |> List.choose id |> List.map labelW |> List.fold max 120.0f) + 56.0f
         let heights = items |> List.map (fun i -> match i with Some _ -> menuRowH | None -> 9.0f)
@@ -143,7 +149,7 @@ module Chrome =
                     let ink = if enabled then th.Text else th.TextMuted
                     let body =
                         Group [ rectangle { bounds 0.0f 0.0f (w - 12.0f) menuRowH; radius 5.0f; fill (if hover && enabled then th.Accent else Color.Transparent) }
-                                shift 8.0f 5.0f (icon 17.0f (if hover && enabled then th.OnAccent else ink) c.Icon)
+                                shift 8.0f 5.0f (commandIcon c 17.0f (if hover && enabled then th.OnAccent else ink))
                                 shift 34.0f 6.0f (Text(c.Title, Ui.textStyle ui 13.0f (if hover && enabled then th.OnAccent else ink)))
                                 (if c.Keys.IsEmpty then Empty
                                  else
@@ -161,56 +167,17 @@ module Chrome =
 
     // ---- the command palette ----------------------------------------------------------------------
 
-    let paletteRows = 9
+    /// The look of the palette: what an empty query says, what an empty list says, and the icon of the search.
+    let paletteLook : PaletteLook =
+        { Placeholder = "Type a command: align, zoom, add button, template …"
+          NoMatch = "No command matches. Try “zoom”, “align” or “add”."
+          Search = Some(fun size ink -> icon size ink Lucide.search) }
 
-    /// The commands the palette lists for its query, and which one is lit (its index is kept inside the list).
-    let paletteHits (m: Model) : EditorCommand list * int =
-        match m.Palette with
-        | Some p ->
-            let hits = Commands.search m p.Query
-            hits, max 0 (min (hits.Length - 1) p.Index)
-        | None -> [], 0
-
-    /// Ctrl+K: a search over every command, with its key.  Type to narrow, Up and Down to move, Enter to do it, Escape to leave.
+    /// Ctrl+K: a search over every command, with its key.  Type to narrow, Up and Down to move, Enter to do it, Escape to leave.  It is the palette of the gui library over the commands of the editor.
     let commandPalette (ui: Ui<Msg>) (m: Model) (win: Vec2) : Scene =
         match m.Palette with
         | None -> Empty
-        | Some p ->
-            let th = ui.Theme
-            let hits, lit = paletteHits m
-            let w = 580.0f
-            let rowH = 34.0f
-            let first = max 0 (min (hits.Length - paletteRows) (lit - paletteRows + 1))
-            let visible = hits |> List.skip (max 0 first) |> List.truncate paletteRows
-            let h = 58.0f + float32 (max 1 visible.Length) * rowH + 40.0f
-            let x, y = (win.X - w) * 0.5f, max 24.0f (win.Y * 0.14f)
-            let row (i: int) (c: EditorCommand) : Scene =
-                let index = first + i
-                let id = "palette-" + c.Id
-                let on = index = lit
-                let enabled = c.Enabled m
-                let ink = if on then th.OnAccent elif enabled then th.Text else th.TextMuted
-                let keys = Commands.shortcut c
-                let body =
-                    Group [ rectangle { bounds 0.0f 0.0f (w - 16.0f) rowH; radius 6.0f; fill (if on then th.Accent elif Ui.isHover ui id then th.SurfaceRaised else Color.Transparent) }
-                            shift 10.0f 8.0f (icon 18.0f ink c.Icon)
-                            shift 38.0f 9.0f (Text(c.Title, Ui.textStyle ui 13.0f ink))
-                            shift (w - 16.0f - Ui.textWidth ui 11.0f c.Group - 14.0f - (if keys = "" then 0.0f else Ui.textWidth ui 11.0f keys + 18.0f)) 11.0f
-                                  (Text(c.Group, Ui.textStyle ui 11.0f (if on then th.OnAccent else th.TextMuted)))
-                            (if keys = "" then Empty
-                             else shift (w - 16.0f - Ui.textWidth ui 11.0f keys - 12.0f) 11.0f (Text(keys, Ui.textStyle ui 11.0f (if on then th.OnAccent else th.Focus)))) ]
-                let act () = ui.Send ClosePalette; (if enabled then ui.Send(c.Run m))
-                shift 8.0f (58.0f + float32 i * rowH) (Ui.interactive ui id act body)
-            let query = if p.Query = "" then Text("Type a command: align, zoom, add button, template …", Ui.textStyle ui 15.0f th.TextMuted) else Text(p.Query + "▏", Ui.textStyle ui 15.0f th.Text)
-            Group [ Reactive((fun e -> match e with PointerDown _ -> ui.Send ClosePalette; true | _ -> false), rectangle { bounds 0.0f 0.0f win.X win.Y; fill (rgba 0 0 0 130) })
-                    shift x y
-                        (Group [ rectangle { bounds 0.0f 0.0f w h; radius 12.0f; fill th.Surface; stroke th.Border 1.0f; shadow 0 14 40 (rgba 0 0 0 190) }
-                                 shift 18.0f 17.0f (icon 20.0f th.TextMuted Lucide.search)
-                                 shift 50.0f 17.0f query
-                                 rectangle { bounds 0.0f 52.0f w 1.0f; fill th.Border }
-                                 Group (visible |> List.mapi row)
-                                 (if hits.IsEmpty then shift 20.0f 70.0f (Text("No command matches. Try “zoom”, “align” or “add”.", Ui.textStyle ui 13.0f th.TextMuted)) else Empty)
-                                 shift 18.0f (h - 26.0f) (Text(sprintf "%d of %d   ·   ↑ ↓ move   Enter do it   Esc close" (if hits.IsEmpty then 0 else lit + 1) hits.Length, Ui.textStyle ui 11.0f th.TextMuted)) ]) ]
+        | Some p -> Palette.view ui EditorCommands.all m p win paletteLook (fun () -> ui.Send ClosePalette) (fun msg -> ui.Send msg)
 
     // ---- the list of shortcuts --------------------------------------------------------------------
 
@@ -257,7 +224,7 @@ module Chrome =
                     yy + entryH what, shift 0.0f yy (Group [ Text(fit ui 12.0f cw gesture, Ui.textStyle ui 12.0f th.Focus); shift 0.0f 17.0f (paragraph ui 11.0f th.TextMuted cw what) ]) :: acc) (titleH, [])
                 |> snd |> List.rev |> Group }
         // the keys flow into two columns, the mouse has the third
-        let blocks = Commands.help |> List.map keyBlock
+        let blocks = Commands.help [ "File"; "Edit"; "Arrange"; "View"; "Help" ] EditorCommands.all |> List.map keyBlock
         let total = blocks |> List.sumBy (fun b -> b.Height)
         let columns =
             blocks

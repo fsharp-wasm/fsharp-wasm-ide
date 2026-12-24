@@ -76,7 +76,7 @@ Severity: **S1** a professional user stops there; **S2** slows every session; **
 | | | Evidence |
 |---|---|---|
 | S2 | **D**: light only; it ignores `prefers-color-scheme: dark` | `darkBg: rgb(255, 255, 255)` with the scheme emulated dark. The platform has OKLCH ramps and tokens (`FSharp.Wasm.Design`); the designer does not use them. |
-| S3 | **E**: a design toggle (dark/light) that is the editor's, not the system's; the canvas theme is another blue-on-slate than the brand | open decision: move `FSharp.Graphics.Widgets.Theme` onto the tokens. |
+| S3 | **E**: a design toggle (dark/light) that is the editor's, not the system's; the canvas theme is another blue-on-slate than the brand | open decision: move `FSharp.Gui.Theme` onto the tokens. |
 | S3 | Neither has a high-contrast or reduced-motion mode of its own | the designer's own test turns reduced motion on so that axe reads the resting colours. |
 
 ### 6. Help, onboarding, empty and error states
@@ -88,7 +88,7 @@ Severity: **S1** a professional user stops there; **S2** slows every session; **
 
 ## What an IDE base would be
 
-The two tools render differently (DOM and Bootstrap; canvas and `FSharp.Graphics.Widgets`) and will keep doing so: a canvas cannot take a CSS framework and a DOM cannot draw a million cells.
+The two tools render differently (DOM and Bootstrap; canvas and `FSharp.Gui`) and will keep doing so: a canvas cannot take a CSS framework and a DOM cannot draw a million cells.
 What they have in common is **behaviour**, and behaviour does not need a renderer. The proposal: a headless **workbench** of pure state machines, in the lowest layer all its users can reach
 (core, as [AGENTS.md §4](https://github.com/fsharp-wasm/fsharp-wasm/blob/develop/AGENTS.md) asks), and two thin renderers.
 
@@ -136,5 +136,5 @@ W0 is independent of the rest and can be done at once; W1 is the keystone, every
 
 1. **Where the workbench lives**: core (recommended: the lowest layer, nothing above it needed) or inside graphics until it outgrows it.
 2. **W0 first, or W1 first**: W0 is days and makes both tools feel better at once; W1 is weeks and makes them the same tool. Recommended: both, in that order, W0 in parallel.
-3. **The canvas theme**: whether `FSharp.Graphics.Widgets.Theme` (blue on slate) moves onto the design tokens (violet), which changes every canvas application's look. Open since the design library.
+3. **The canvas theme**: whether `FSharp.Gui.Theme` (blue on slate) moves onto the design tokens (violet), which changes every canvas application's look. Open since the design library.
 4. **The editor's persistence**: local first (like the designer's projects), or straight to Ghost documents on the edge.

@@ -3,38 +3,25 @@ namespace FSharp.Wasm.Ide.WidgetEditor
 open System
 open FSharp.Math
 open FSharp.Wasm.Icons
+open FSharp.Graphics.Icons
 open FSharp.Graphics.Interact
+open FSharp.Gui
 
-/// Everything the editor can do, once.  The toolbar, the context menu, the command palette, the help and the keyboard are all read from this list, so that an action is as reachable
-/// with the mouse as with the keys, shows the key that does it wherever it is offered, and a new one is one entry here.
-type EditorCommand =
-    { Id: string
-      Title: string
-      /// What the palette and the help sort it under.
-      Group: string
-      /// The ways to press it, the first one is shown: "Ctrl+C", "Delete", a typed "g".
-      Keys: string list
-      Icon: Icon
-      /// The message for the model that does it (it may depend on the selection).
-      Run: Model -> Msg
-      /// Whether it can be done now (a copy needs something selected).
-      Enabled: Model -> bool
-      /// Whether it is switched on, for the ones that are switches (the grid, the rulers).
-      Active: Model -> bool }
+/// Everything the editor can do, once: `Command` of the gui library over the model and the messages of this editor.  The toolbar, the context menu, the command palette, the help and the keyboard
+/// are all read from the list (`EditorCommands.all`), so that an action is as reachable with the mouse as with the keys, shows the key that does it wherever it is offered, and a new one is one entry.
+type EditorCommand = Command<Model, Msg>
 
-module Commands =
-    let private always (_: Model) = true
-    let private never (_: Model) = false
+module EditorCommands =
     let private some (m: Model) = not m.Selected.IsEmpty
     let private several (m: Model) = m.Selected.Length > 1
     let private three (m: Model) = m.Selected.Length > 2
     let private grouped (m: Model) = Model.selectedNodes m |> List.exists (fun n -> n.Group <> 0)
 
     let private make (id: string) (group: string) (title: string) (keys: string list) (icon: Icon) (run: Model -> Msg) : EditorCommand =
-        { Id = id; Title = title; Group = group; Keys = keys; Icon = icon; Run = run; Enabled = always; Active = never }
+        Commands.make id group title keys run |> Commands.withIcon (fun size ink -> IconScene.view size ink icon)
 
-    let private (|>>) (c: EditorCommand) (enabled: Model -> bool) : EditorCommand = { c with Enabled = enabled }
-    let private on (isOn: Model -> bool) (c: EditorCommand) : EditorCommand = { c with Active = isOn }
+    let private (|>>) (c: EditorCommand) (enabled: Model -> bool) : EditorCommand = Commands.whenEnabled enabled c
+    let private on (isOn: Model -> bool) (c: EditorCommand) : EditorCommand = Commands.whenActive isOn c
     let private msg (m: Msg) : Model -> Msg = fun _ -> m
 
     /// The icon of an element kind: what the palette, the layers and the commands that add one show.
@@ -128,30 +115,3 @@ module Commands =
           make "help" "Help" "Keyboard and mouse help" [ "?"; "F1" ] Lucide.keyboard (msg OpenHelp) ]
 
     let find (id: string) : EditorCommand option = all |> List.tryFind (fun c -> c.Id = id)
-
-    /// A key as it is shown: a letter in capitals (the key is `l`, the cap says L), a chord or a named key as it is.
-    let showKey (key: string) : string = if key.Length = 1 then key.ToUpperInvariant() else key
-
-    /// The key to show for a command: the first of its ways.
-    let shortcut (c: EditorCommand) : string =
-        match c.Keys with
-        | k :: _ -> showKey k
-        | [] -> ""
-
-    /// The message that a key or a chord stands for, when its command can be done now.  `Hide` takes the selected elements one by one.
-    let resolve (m: Model) (key: string) : Msg option =
-        all
-        |> List.tryFind (fun c -> List.contains key c.Keys)
-        |> Option.bind (fun c -> if c.Enabled m then Some (c.Run m) else None)
-
-    /// The commands whose group, title or id contain every word of the query, the ones that can be done now first.
-    let search (m: Model) (query: string) : EditorCommand list =
-        let words = query.ToLowerInvariant().Split([| ' ' |], StringSplitOptions.RemoveEmptyEntries) |> Array.toList
-        let hay (c: EditorCommand) = (c.Group + " " + c.Title + " " + c.Id).ToLowerInvariant()
-        let hits = all |> List.filter (fun c -> words |> List.forall (fun w -> (hay c).Contains w))
-        (hits |> List.filter (fun c -> c.Enabled m)) @ (hits |> List.filter (fun c -> not (c.Enabled m)))
-
-    /// The groups of the help, in order, with their commands that have a key.
-    let help : (string * EditorCommand list) list =
-        [ "File"; "Edit"; "Arrange"; "View"; "Help" ]
-        |> List.map (fun g -> g, all |> List.filter (fun c -> c.Group = g && not c.Keys.IsEmpty))

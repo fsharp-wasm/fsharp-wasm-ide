@@ -4,7 +4,7 @@
 
 1. **`FSharp.Wasm.Ide.WidgetEditor`** — the editor, no host. `Model` holds the nodes of the layout, the selection and the UI state
    (`Msg` = what the user does); `Model.update` is a pure function. `View.view ui size model` builds a `Scene` from widgets of
-   `FSharp.Graphics.Widgets`; the event handlers of that scene send messages (`App.Dispatch` runs `update` at once, the next frame's
+   `FSharp.Gui`; the event handlers of that scene send messages (`App.Dispatch` runs `update` at once, the next frame's
    `Build` shows the new model). `Export` turns the nodes into F# source for the code panel. The library uses only the subset
    fsharp-wasm compiles, so the same sources run under .NET (the session test) and as WebAssembly GC.
 2. **`FSharp.Graphics.Canvas`** (fsharp-wasm-graphics) — the host: `CanvasHost` owns the frame (size, input through the hit tester,
@@ -22,5 +22,5 @@
 
 ## Dependencies
 
-`lib/graphics` (widgets, canvas host), `lib/runtime` (the JavaScript glue and the e2e helpers), `lib/fsharp-wasm-core` (the F# base
+`lib/graphics` (the scene graph, the canvas host), `lib/gui` (the widgets, and the list of commands with the palette over it: `Command`, `Palette`), `lib/runtime` (the JavaScript glue and the e2e helpers), `lib/fsharp-wasm-core` (the F# base
 library the compiler builds programs with). The compiler is not a submodule; `build/build.sh` takes a release binary or a checkout.

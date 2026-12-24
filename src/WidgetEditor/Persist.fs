@@ -3,7 +3,7 @@ namespace FSharp.Wasm.Ide.WidgetEditor
 open System
 open FSharp.Math
 open FSharp.Wasm.Data
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 
 /// A document as text: what is saved in the browser, downloaded as a file and put on the clipboard (so that elements copied in one editor can be pasted into another).
 /// What a file lacks is the default of a new element, so that a document written by an older editor still opens in a newer one.

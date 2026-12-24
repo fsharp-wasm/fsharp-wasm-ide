@@ -16,7 +16,7 @@ and size events ([`runtime/gfx.js`](https://github.com/fsharp-wasm/fsharp-wasm-r
 
 ```text
 Model ──update──▶ Model          the TEA program of the editor        src/WidgetEditor          (library, .NET and Wasm)
-Model ──View────▶ Scene          widgets of FSharp.Graphics.Widgets
+Model ──View────▶ Scene          widgets of FSharp.Gui
 Scene ──Resolve─▶ Emit ─▶ canvas FSharp.Graphics.Canvas + runtime/gfx.js   src/WidgetEditor.Browser  (the module: WidgetEditor.wasm)
 scripted pointer + keys ─▶ model checked, PNGs written                  tests/WidgetEditor.Session (headless, software renderer)
 ```

@@ -9,7 +9,7 @@ open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Graphics.Render
 open FSharp.Graphics.Host
-open FSharp.Graphics.Widgets
+open FSharp.Gui
 open FSharp.Graphics.Interact
 open FSharp.Wasm.Ide.WidgetEditor
 
@@ -318,14 +318,14 @@ let main argv =
     chord "Ctrl+K"
     check "Ctrl+K opens the command palette" ((m ()).Palette.IsSome)
     typed "align left"
-    check "typing narrows the commands, the first is Align left" (let hits, _ = Chrome.paletteHits (m ()) in not hits.IsEmpty && hits.Head.Id = "align-left")
+    check "typing narrows the commands, the first is Align left" (let hits, _ = Palette.hits EditorCommands.all (m ()) (m ()).Palette.Value in not hits.IsEmpty && hits.Head.Id = "align-left")
     shot "editor-5-palette"
     key "Enter"
     check "Enter does it, and the palette is closed" ((m ()).Palette.IsNone && abs ((nodeOf 2).X - (nodeOf 5).X) < 0.5f)
     app.Dispatch Undo
     chord "Ctrl+K"
     typed "zzzzzz"
-    check "a query that matches nothing offers nothing" ((fst (Chrome.paletteHits (m ()))).IsEmpty)
+    check "a query that matches nothing offers nothing" ((fst (Palette.hits EditorCommands.all (m ()) (m ()).Palette.Value)).IsEmpty)
     key "Escape"
     check "Escape closes the palette" ((m ()).Palette.IsNone)
     click (centre (rectOf "search-pill"))
@@ -336,7 +336,7 @@ let main argv =
     let before = (nodeOf 2).Text
     chord "Ctrl+K"
     typed "al"
-    check "with an element's text open, Ctrl+K still takes the typing for its search" ((m ()).Palette = Some { Query = "al"; Index = 0 } && (nodeOf 2).Text = before)
+    check "with an element's text open, Ctrl+K still takes the typing for its search" ((m ()).Palette |> Option.map (fun p -> p.Query.Text, p.Index) = Some("al", 0) && (nodeOf 2).Text = before)
     key "Escape"
     app.Dispatch EndInline
     // the context menu
@@ -361,9 +361,9 @@ let main argv =
     key "Escape"
     check "Escape closes it" (not (m ()).Help)
     // every command that has a key says it in its tooltip and in the help; none has a key twice
-    let keys = Commands.all |> List.collect (fun c -> c.Keys)
+    let keys = EditorCommands.all |> List.collect (fun c -> c.Keys)
     check "no key stands for two commands" (keys |> List.distinct |> List.length = keys.Length)
-    check "every command has an icon button name, a group and a title" (Commands.all |> List.forall (fun c -> c.Title <> "" && c.Group <> "" && c.Id <> ""))
+    check "every command has an icon button name, a group and a title" (EditorCommands.all |> List.forall (fun c -> c.Title <> "" && c.Group <> "" && c.Id <> ""))
 
     // ---- adding: a click, a drag, the keyboard -------------------------------------------------
     history ()
