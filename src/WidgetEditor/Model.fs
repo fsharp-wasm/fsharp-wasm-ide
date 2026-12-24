@@ -243,7 +243,6 @@ type Msg =
     | CloseMenu
     | OpenPalette
     | ClosePalette
-    | PaletteMove of int
     | OpenHelp
     | CloseHelp
     | Notify of string
@@ -841,7 +840,6 @@ module Model =
         | CloseMenu -> { m with Menu = None }
         | OpenPalette -> { m with Palette = Some Palette.start; Menu = None; Help = false }
         | ClosePalette -> { m with Palette = None }
-        | PaletteMove by -> (match m.Palette with Some p -> { m with Palette = Some { p with Index = max 0 (p.Index + by) } } | None -> m)
         | OpenHelp -> { m with Help = true; Menu = None; Palette = None }
         | CloseHelp -> { m with Help = false }
         | Notify text -> { m with Toast = Some text }
