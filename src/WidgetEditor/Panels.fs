@@ -258,7 +258,7 @@ module Panels =
     let private singleRows (ui: Ui<Msg>) (m: Model) (n: Node) : Scene list =
         let th = ui.Theme
         let send = ui.Send
-        let design = Surface.designTheme m
+        let design = DesignSurface.designTheme m
         let size = (Nodes.env ui).Size n
         let angle = if n.Rotation < 0.0f then n.Rotation + 360.0f else n.Rotation
         let tones = Model.tones |> List.mapi (fun i name -> name, Nodes.tone design i)
@@ -459,7 +459,7 @@ module Panels =
     let dragFeedback (ui: Ui<Msg>) (env: Env) (m: Model) (canvas: Rect) : Scene =
         match m.Drag with
         | Dragging (kind, _, at, _) ->
-            let design = { ui with Theme = Surface.designTheme m; State = UiState.empty }
+            let design = { ui with Theme = DesignSurface.designTheme m; State = UiState.empty }
             let node = Model.newNode 0 kind 0.0f 0.0f
             let over = Rect.contains at canvas
             let accent = ui.Theme.Accent

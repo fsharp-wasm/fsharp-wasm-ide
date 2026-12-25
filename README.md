@@ -33,27 +33,21 @@ Live: <https://fsharp-wasm.github.io/fsharp-wasm-runtime/demos/widget-editor/>
 | `docs/ux-audit.md` | the UX audit of the widget editor and the newsletter designer against a professional IDE base (2026-11-24): findings with evidence, the proposed workbench, a roadmap; `docs/ux-audit/` holds the probes that measured it |
 | `tests/e2e/editor.mjs` | the compiled module driven in Chromium and judged by what the canvas shows |
 | `web/index.html` | the page for development (`bash build/serve.sh`) |
-| `lib/graphics`, `lib/runtime`, `lib/fsharp-wasm-core` | submodules: the widget library and canvas host, the JavaScript glue and test helpers, the F# base library |
 
 ## Build and run
 
-```bash
-git submodule update --init lib/graphics lib/runtime lib/fsharp-wasm-core
-git -C lib/graphics submodule update --init lib/GlyphAura       # only for the session test (software renderer)
-source build/env.sh                                              # FSHARP_WASM_CORE_DIR
+No submodules: the libraries of the platform (the widget library and canvas host, the F# base library, the text shaping) are NuGet packages at one version (`FwVersion` in `Directory.Build.targets`), the glue of the
+runtime and the helpers of the end-to-end tests are the npm package `@fsharp-wasm/runtime`, and the compiler is the .NET tool of `.config/dotnet-tools.json`.
 
+```bash
 dotnet build FSharp.Wasm.Ide.slnx -c Release                     # the editor under .NET
 dotnet run --project tests/WidgetEditor.Session -c Release       # the scripted session; exit 1 if a check fails
 
-# as WebAssembly GC: a compiler, and wasm-tools on the PATH
-export FSHARP_WASM_BIN=/path/to/fsharp-wasm                      # the binary of a release, or
-export FSHARP_WASM_DIR=/path/to/fsharp-wasm                      # a checkout (needs FSHARP_COMPILER, the patched fsc.dll)
-bash build/build.sh                                              # dist/WidgetEditor.wasm
+# as WebAssembly GC: wasm-tools on the PATH
+bash build/build.sh                                              # dist/WidgetEditor.wasm (dotnet tool restore, then the compiler)
 bash build/serve.sh                                              # http://127.0.0.1:8080/web/
 npm install && node tests/e2e/editor.mjs                         # Chromium (Playwright)
 ```
-
-The compiler is deliberately not a submodule: the siblings of fsharp-wasm take it as a release binary.
 
 ## Provenance and licence
 

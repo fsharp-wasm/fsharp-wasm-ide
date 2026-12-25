@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Widget Editor — fsharp-wasm-ide</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <script src="../lib/runtime/runtime/frame.js" data-here="Widget Editor"></script>
+  <script src="../node_modules/@fsharp-wasm/runtime/runtime/frame.js" data-here="Widget Editor"></script>
   <style>
     #gfx { display: block; width: 100%; height: min(78vh, 760px); min-height: 420px; border-radius: var(--pico-border-radius);
            background: #1b1d23; outline: none; touch-action: none; }
@@ -19,7 +19,7 @@
       <h1>Widget Editor</h1>
       <p>A visual editor for <code>FSharp.Graphics</code> widget layouts, written in F# and compiled to WebAssembly GC. The whole
          interface — palette, design surface, inspector, generated code — is drawn by the module onto one canvas; JavaScript only
-         forwards pointer, key and size events (<code>lib/runtime/runtime/gfx.js</code>).</p>
+         forwards pointer, key and size events (<code>node_modules/@fsharp-wasm/runtime/runtime/gfx.js</code>).</p>
     </hgroup>
   </header>
   <main class="container">
@@ -31,8 +31,8 @@
       Build the module first: <code>bash build/build.sh</code>, then <code>bash build/serve.sh</code>.</p>
   </main>
   <script type="module">
-    import { boot } from "../lib/runtime/runtime/boot.js";
-    import { mount } from "../lib/runtime/runtime/gfx.js";
+    import { boot } from "../node_modules/@fsharp-wasm/runtime/runtime/boot.js";
+    import { mount } from "../node_modules/@fsharp-wasm/runtime/runtime/gfx.js";
 
     const instance = await boot({ wasm: new URL("../dist/WidgetEditor.wasm", import.meta.url), entry: "start" });
     if (instance) {

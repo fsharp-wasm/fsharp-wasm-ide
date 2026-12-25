@@ -6,7 +6,7 @@
 // is still in it (`both` parks the pointer on the surface, acts, waits and snaps), and the two snaps are compared; only what no pointer touches (the first frame, a resize) is compared live.
 //   bash build/build.sh && node tests/e2e/redraw.mjs
 import { fileURLToPath } from 'node:url';
-import { serve, launch, checker } from '../../lib/runtime/tests/e2e/lib.mjs';
+import { serve, launch, checker } from '@fsharp-wasm/runtime/testing';
 
 const { server, base } = await serve(fileURLToPath(new URL('../..', import.meta.url)));
 const { check, failures } = checker();

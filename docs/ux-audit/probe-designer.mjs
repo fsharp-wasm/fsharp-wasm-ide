@@ -1,7 +1,7 @@
 // What the Newsletter Designer does with a keyboard, a narrow window and a dark scheme, measured in Chromium (docs/ux-audit.md).
 //   node docs/ux-audit/probe-designer.mjs [path to a fsharp-wasm-newsletter checkout with dist/NewsletterDesigner.wasm built]
 // Writes docs/ux-audit/designer-evidence.json and the screenshots next to it.
-import { launch, serve } from '../../lib/runtime/tests/e2e/lib.mjs';
+import { launch, serve } from '@fsharp-wasm/runtime/testing';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';

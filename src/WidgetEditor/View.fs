@@ -34,8 +34,8 @@ module View =
         let page =
             Group [ rectangle { bounds 0.0f 0.0f win.X win.Y; fill th.Background }
                     regionOf "surface" Role.Region "Design surface" 2
-                        (Group [ shift canvas.X canvas.Y (Surface.view ui env m (Vec2.create canvas.W canvas.H))
-                                 shift region.X region.Y (Surface.rulers ui m region canvas) ])
+                        (Group [ shift canvas.X canvas.Y (DesignSurface.view ui env m (Vec2.create canvas.W canvas.H))
+                                 shift region.X region.Y (DesignSurface.rulers ui m region canvas) ])
                     regionOf "elements" Role.Region "Elements and layers" 1 (Panels.leftPanel ui m win)
                     regionOf "inspector" Role.Region "Inspector" 3 inspector
                     code
