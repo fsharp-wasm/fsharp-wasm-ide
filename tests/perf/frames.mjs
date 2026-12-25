@@ -2,7 +2,7 @@
 //   bash build/build.sh && node tests/perf/frames.mjs
 // Numbers vary by some percent between runs and a lot between machines; compare before and after on one machine (docs/performance.md of fsharp-wasm-graphics has the measurements of 2026-11-22).
 import { fileURLToPath } from 'node:url';
-import { serve, launch } from '../../lib/runtime/tests/e2e/lib.mjs';
+import { serve, launch } from '@fsharp-wasm/runtime/testing';
 
 const { server, base } = await serve(fileURLToPath(new URL('../..', import.meta.url)));
 const { browser, page } = await launch();

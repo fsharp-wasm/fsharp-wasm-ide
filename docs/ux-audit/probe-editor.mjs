@@ -2,7 +2,7 @@
 // A change of the picture is judged by a hash of the canvas, so "changed" says that something was drawn differently, not what; the screenshots say what.
 //   bash build/build.sh && node docs/ux-audit/probe-editor.mjs
 // Writes docs/ux-audit/editor-evidence.json and the screenshots next to it.
-import { launch, serve } from '../../lib/runtime/tests/e2e/lib.mjs';
+import { launch, serve } from '@fsharp-wasm/runtime/testing';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

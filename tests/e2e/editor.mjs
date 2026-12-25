@@ -3,7 +3,7 @@
 // by tests/WidgetEditor.Session, under .NET and as WebAssembly: this is the proof that the compiled editor takes events, draws, and keeps its state).
 //   bash build/build.sh && node tests/e2e/editor.mjs
 import { fileURLToPath } from 'node:url';
-import { serve, launch, checker } from '../../lib/runtime/tests/e2e/lib.mjs';
+import { serve, launch, checker } from '@fsharp-wasm/runtime/testing';
 
 const { server, base } = await serve(fileURLToPath(new URL('../..', import.meta.url)));
 const { check, failures } = checker();

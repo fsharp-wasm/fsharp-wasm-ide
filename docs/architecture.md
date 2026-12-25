@@ -22,5 +22,5 @@
 
 ## Dependencies
 
-`lib/graphics` (the scene graph, the canvas host), `lib/gui` (the widgets, and the list of commands with the palette over it: `Command`, `Palette`), `lib/runtime` (the JavaScript glue and the e2e helpers), `lib/fsharp-wasm-core` (the F# base
+`FSharp.Graphics.*` (the scene graph, the canvas host), `FSharp.Gui` (the widgets, and the list of commands with the palette over it: `Command`, `Palette`), `@fsharp-wasm/runtime` (the JavaScript glue and the e2e helpers, on npm), `FSharp.Wasm.*` (the F# base
 library the compiler builds programs with). The compiler is not a submodule; `build/build.sh` takes a release binary or a checkout.

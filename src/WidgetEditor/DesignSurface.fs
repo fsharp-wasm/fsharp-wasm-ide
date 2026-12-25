@@ -31,7 +31,7 @@ module Layout =
 
 /// The design surface: the page with its elements, drawn under the view (pan and zoom), and over it what is not part of the design: the frame of the selection, its handles, the guides
 /// a move is pulled to, the marquee.  The pointer on it is one handler for all of that: what a press means is the model's (`Model.probe`), so that the cursor, the hover and the gesture agree.
-module Surface =
+module DesignSurface =
 
     let private guideColor = rgba 255 60 140 255
 
