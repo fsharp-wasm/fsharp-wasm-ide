@@ -10,17 +10,27 @@ jobs:
   # The editor under .NET: it builds, and the scripted session passes through the real hit tester and key path.
   dotnet:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # main and a pull request into main: the versions the repository names; everything else also against the latest layers (tools/fw/latest.sh)
+        fw: ${{ fromJSON(github.ref_name != 'main' && github.base_ref != 'main' && '["pinned","latest"]' || '["pinned"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: The latest layers
+        if: matrix.fw == 'latest'
+        run: |
+          git clone -q --depth 1 --branch develop https://github.com/fsharp-wasm/fsharp-wasm-core "$RUNNER_TEMP/fw/fsharp-wasm-core"
+          bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" --fetch >> "$GITHUB_ENV"
       - name: Build
         run: dotnet build FSharp.Wasm.Ide.slnx -c Release
       - name: Session test
         run: dotnet run --project tests/WidgetEditor.Session -c Release --no-build -- shots
       - name: Screenshots of the session
-        if: always()
+        if: matrix.fw == 'pinned' && always()
         uses: actions/upload-artifact@v7
         with:
           name: session-shots
@@ -30,6 +40,11 @@ jobs:
   # The module as WebAssembly GC: compiled by fsharp-wasm, driven in Chromium.
   wasm:
     runs-on: ubuntu-24.04   # Playwright does not support chromium on ubuntu-latest (26.04) yet
+    strategy:
+      fail-fast: false
+      matrix:
+        # main and a pull request into main: the versions the repository names; everything else also against the latest layers (tools/fw/latest.sh)
+        fw: ${{ fromJSON(github.ref_name != 'main' && github.base_ref != 'main' && '["pinned","latest"]' || '["pinned"]') }}
     steps:
       - uses: actions/checkout@v6
       # the runner of the suites compiled to WebAssembly (tests/Wasm of the compiler's release tag); the compiler itself is the tool of .config/dotnet-tools.json
@@ -50,6 +65,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       # a fixed version (the one the checks were made with); no call to the GitHub API, whose unauthenticated limit failed this step on main
+      - name: The latest layers
+        if: matrix.fw == 'latest'
+        run: |
+          git clone -q --depth 1 --branch develop https://github.com/fsharp-wasm/fsharp-wasm-core "$RUNNER_TEMP/fw/fsharp-wasm-core"
+          bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" --fetch >> "$GITHUB_ENV"
       - name: Install wasm-tools
         env:
           WASM_TOOLS: 1.263.0
@@ -67,6 +87,9 @@ jobs:
         run: |
           npm install --ignore-scripts
           npx playwright install --with-deps chromium
+      - name: The glue of the latest runtime
+        if: matrix.fw == 'latest'
+        run: bash "$RUNNER_TEMP/fw/fsharp-wasm-core/tools/fw/latest.sh" link
       - name: Widget editor in Chromium
         run: node tests/e2e/editor.mjs
 
@@ -74,6 +97,7 @@ jobs:
         run: node tests/e2e/redraw.mjs
 
       - uses: actions/upload-artifact@v7
+        if: matrix.fw == 'pinned'
         with:
           name: WidgetEditor.wasm
           path: dist/WidgetEditor.wasm
