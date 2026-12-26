@@ -20,6 +20,6 @@ PROJECT="$ROOT/src/WidgetEditor.Browser"
 mkdir -p "$OUT"
 cd "$ROOT"
 dotnet tool restore > /dev/null
-dotnet fsharp-wasm "$PROJECT" --outDir "$OUT" --noCache
+${FW_WASM:-dotnet fsharp-wasm} "$PROJECT" --outDir "$OUT" --noCache
 wasm-tools validate "$OUT/WidgetEditor.wasm" --features all
 echo "built: $OUT/WidgetEditor.wasm ($(wc -c < "$OUT/WidgetEditor.wasm") bytes)"
