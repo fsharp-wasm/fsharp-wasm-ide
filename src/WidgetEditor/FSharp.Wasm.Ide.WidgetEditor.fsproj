@@ -28,7 +28,7 @@
     <PackageReference Include="FSharp.Wasm.Icons" />
     <PackageReference Include="FSharp.Graphics.Icons" />
     <PackageReference Include="FSharp.Graphics.Interact" />
-    <PackageReference Include="FSharp.Graphics.Tea" />
+    <PackageReference Include="FSharp.Wasm.Elmish" />
     <PackageReference Include="FSharp.Graphics.SceneDsl" />
     <PackageReference Include="FSharp.Gui" />
   </ItemGroup>

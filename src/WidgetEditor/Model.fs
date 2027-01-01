@@ -5,7 +5,7 @@ open FSharp.Math
 open FSharp.Wasm.Data
 open FSharp.Wasm.Edit
 open FSharp.Graphics.Interact
-open FSharp.Graphics.Tea
+open FSharp.Wasm.Elmish
 open FSharp.Gui
 
 type Kind =
