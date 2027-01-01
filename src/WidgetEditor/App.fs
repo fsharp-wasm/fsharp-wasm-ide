@@ -6,6 +6,8 @@ open FSharp.Wasm.Edit
 open FSharp.Graphics.Core
 open FSharp.Graphics.Scene
 open FSharp.Gui
+open FSharp.Wasm.Graph
+open FSharp.Wasm.Info
 
 /// What the editor asks of the platform.  The model is pure and asks by messages (`SaveFile`, `CopyJson`, ...); the application answers them with these, so that the same program runs under a
 /// headless test (`Effects.none`) and in the browser (local storage, a download, the clipboard).
@@ -36,13 +38,30 @@ type App(text: ITextEngine, effects: Effects) =
 
     let measuring () : Ui<Msg> = { Theme = Theme.dark; Text = text; State = UiState.empty; Time = 0.0f; Lift = UiMsg; Send = ignore }
 
+    /// The log: a `Graph.Timeline` over a document that holds the design (with its ids and the selection, `Page.historyRoot`).  Every change of the elements is a step of it; the moves of one drag, the keystrokes of one
+    /// text and the nudges of one element are one step (`Model.logKey`).  It is the host's, so that the model and its update are values.
+    let mutable doc = Doc(1)
+    let mutable root = 0
+    let mutable timeline = Timeline(doc)
+    /// The selection that the document holds: it is brought up to date (outside the log, a selection is no step to undo) before a step is written, so that undoing the step gives the selection that it started with.
+    let mutable docSelected : int list = []
+
+    /// The log starts from a model: what is in it now is the starting point, not a step to undo.
+    let startLog (m: Model) =
+        doc <- Doc(1)
+        root <- (fst (Info.create doc (Page.historyRoot (Model.snapshot m)))).Id
+        timeline <- Timeline(doc)
+        timeline.Limit <- 200
+        docSelected <- m.Selected
+
     do
         // the document of the last session, when there is one; it is the starting point, not a step to undo
         match Persist.documentOfJson (effects.Recall ()) with
         | Some (page, nodes) when not nodes.IsEmpty ->
             let loaded, _ = Model.update (Nodes.env (measuring ())) model (LoadDocument(page, nodes))
-            model <- { loaded with History = History.create 200 }
+            model <- loaded
         | _ -> ()
+        startLog model
 
     member _.Model = model
     /// Counts the messages `update` has seen: a host that draws only what changed compares it between frames.
@@ -61,13 +80,34 @@ type App(text: ITextEngine, effects: Effects) =
     /// The F# code of the design.
     member this.Code() : string = String.Join("\n", Export.generate this.Env.Size model)
 
-    /// One message into the model, and the document kept when it changed.
+    /// One message into the model, the change of the design kept as a step of the log, and the document kept when it changed.
     member this.Step(msg: Msg) =
         let before = model
         let after, _ = Model.update this.Env before msg
         model <- after
         version <- version + 1
+        (match msg with
+         | Restored _ -> ()
+         | _ ->
+            if Model.changed before after then
+                let key = Model.logKey before msg
+                let next = Page.historyRoot (Model.snapshot after)
+                if before.Selected <> docSelected then doc.Edit("select", fun tx -> Info.updateIn doc root (Page.historyRoot (Model.snapshot before)) tx |> ignore) |> ignore
+                docSelected <- after.Selected
+                let write (tx: Tx) = Info.updateIn doc root next tx |> ignore
+                (if key = "" then timeline.Do("step", write) else timeline.Extend(key, write)) |> ignore
+            elif Model.endsStep before after msg then timeline.Seal())
+        if model.CanUndo <> timeline.CanUndo || model.CanRedo <> timeline.CanRedo then model <- { model with CanUndo = timeline.CanUndo; CanRedo = timeline.CanRedo }
         if after.Nodes <> before.Nodes || after.Page <> before.Page then effects.Remember(this.Document())
+
+    /// A step of the log taken back or done again: what the document held is given to the model, and is no step of the log.
+    member private this.Travel(go: unit -> Applied option) =
+        match go () with
+        | Some _ ->
+            (match Page.ofHistoryRoot (Info.read doc root) with
+             | Some snapshot -> docSelected <- snapshot.Selected; this.Step(Restored snapshot)
+             | None -> ())
+        | None -> ()
 
     /// A document of this editor as text: it replaces the page and the elements (one step to undo), or says why it did not.
     member this.Load(text: string, otherwise: string) =
@@ -98,6 +138,8 @@ type App(text: ITextEngine, effects: Effects) =
                 match Persist.nodesOfJson t with
                 | Some nodes when not nodes.IsEmpty -> this.Step(PasteNodes nodes)
                 | _ -> this.Step Paste)
+        | Undo | Key "Undo" -> this.Travel timeline.Undo
+        | Redo | Key "Redo" -> this.Travel timeline.Redo
         | _ -> this.Step msg
 
     /// What a key, a typed text or a chord stands for: a command when the person is not typing, the text or the key otherwise.

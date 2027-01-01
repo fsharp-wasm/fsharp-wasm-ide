@@ -71,3 +71,27 @@ module Page =
 
     /// The design changed in a `Doc` by the smallest patch: what did not change stays as it is, with its ids.
     let update (doc: Doc) (id: int) (page: Vec2) (nodes: Node list) : Info.Placed * Applied = Info.update doc id (root page nodes)
+
+    // ---- the history -------------------------------------------------------------------------------------------------------------------
+    // The log of the editor is a `Graph.Timeline` over a document that holds the design *with its ids, the next id and the selection*: undoing an addition puts the selection back, and a later addition
+    // does not reuse an id.  That is not the file (which has no ids and no selection): it is what a step of the log must be able to give back.
+
+    let private selectionText (ids: int list) : string = System.String.Join(",", ids |> List.map string)
+
+    let private selectionOfText (text: string) : int list =
+        text.Split([| ',' |], System.StringSplitOptions.RemoveEmptyEntries) |> Array.toList |> List.choose FSharp.Wasm.Data.Numbers.parseInt
+
+    /// What a step of the log holds of a model.
+    let historyRoot (s: Snapshot) : Element =
+        let withId (n: Node) = { nodeToElement n with Props = ("id", Num(float n.Id)) :: (nodeToElement n).Props |> List.sortBy fst }
+        Element.node PageKind
+            [ "w", Num(float s.Page.X); "h", Num(float s.Page.Y); "next", Num(float s.NextId); "selected", Atom.Text (selectionText s.Selected) ]
+            (s.Nodes |> List.map withId)
+
+    /// What `historyRoot` made, with the ids that it held.
+    let ofHistoryRoot (e: Element) : Snapshot option =
+        if e.Kind <> PageKind then None
+        else
+            let nodes = e.Kids |> List.choose (fun k -> match Element.prop "id" k with Num id -> nodeOfElement (int id) k | _ -> None)
+            let num name fallback = match Element.prop name e with Num v -> float32 v | _ -> fallback
+            Some { Nodes = nodes; NextId = (match Element.prop "next" e with Num v -> int v | _ -> 1); Selected = selectionOfText (Element.str "selected" e); Page = Vec2.create (num "w" 1280.0f) (num "h" 800.0f) }

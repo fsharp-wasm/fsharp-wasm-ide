@@ -93,8 +93,9 @@ type Model =
     { Nodes: Node list
       NextId: int
       Page: Vec2
-      /// The undo log: every change of the elements is a `Replace` of the whole set; the moves of one drag, the keystrokes of one text and the nudges of one element are one step.
-      History: History<Snapshot>
+      /// Whether there is a step to undo and one to do again: the log itself is the host's (a `Graph.Timeline` of the design as a document, see `App`), so that this model is a value and its update is pure.
+      CanUndo: bool
+      CanRedo: bool
       Selected: int list
       // ---- the surface
       View: Viewport
@@ -202,6 +203,8 @@ type Msg =
     | ShowAll
     | Undo
     | Redo
+    /// What the host takes out of its log when it undoes or does again a step: the elements, the page and the selection as they were.  It is not a step of the log itself.
+    | Restored of Snapshot
     | Template of string
     /// A whole document in place of this one: a file, a template.
     | LoadDocument of Vec2 * Node list
@@ -423,7 +426,7 @@ module Model =
           "empty", "Empty page", Vec2.create 1280.0f 800.0f, [] ]
 
     let init () : Model * Cmd<Msg> =
-        { Nodes = sample; NextId = 7; Page = Vec2.create 420.0f 360.0f; History = History.create 200; Selected = [ 6 ]
+        { Nodes = sample; NextId = 7; Page = Vec2.create 420.0f 360.0f; CanUndo = false; CanRedo = false; Selected = [ 6 ]
           View = Viewport.identity; Surface = Vec2.zero; Fitted = false
           Gesture = NoGesture; Live = Gesture.none; Pan = None; Pointer = Vec2.zero; Over = false; Mods = Modifiers.none; Space = false; Armed = None
           Inline = None; Clipboard = []; PasteCount = 0; NextGroup = 1
@@ -866,17 +869,13 @@ module Model =
         | _ -> r
 
     // ---- the log ----------------------------------------------------------------------------------
+    // The log is the host's (`App`): it asks the model what the last message did to the document and keeps it as a step of a `Graph.Timeline`.
 
-    let private snapshot (m: Model) : Snapshot = { Nodes = m.Nodes; NextId = m.NextId; Selected = m.Selected; Page = m.Page }
+    /// What the log keeps of a model: the elements, the page and the selection, so that undoing an addition or a deletion puts the selection back where it was.
+    let snapshot (m: Model) : Snapshot = { Nodes = m.Nodes; NextId = m.NextId; Selected = m.Selected; Page = m.Page }
 
-    /// The set of elements as one item, so that the log of changes is `Replace [0]` of it.
-    let private shape : Shape<Snapshot> = { Kids = (fun _ -> []); WithKids = (fun s _ -> s) }
-
-    /// What ends a step of the log, so that the next change is a step of its own: another element, another text.
-    let private closed (h: History<Snapshot>) : History<Snapshot> = { h with Open = "" }
-
-    /// Which steps of the log one message continues: the width of one drag of a slider, the keystrokes into one text, the nudges of one selection are one step.
-    let private logKey (m: Model) (msg: Msg) : string =
+    /// Which steps of the log one message continues: the width of one drag of a slider, the keystrokes into one text, the nudges of one selection are one step.  The empty key is a step of its own.
+    let logKey (m: Model) (msg: Msg) : string =
         let sel = String.Join(",", m.Selected |> List.map string)
         match msg with
         | Key ("Enter" | "Escape" | "Tab") -> ""
@@ -895,40 +894,33 @@ module Model =
         | SetRadius (id, _) -> "radius:" + string id
         | _ -> ""
 
-    let private restore (s: Snapshot) (h: History<Snapshot>) (m: Model) : Model =
-        { m with Nodes = s.Nodes; NextId = s.NextId; Selected = s.Selected; Page = s.Page; History = h; VariantOpen = false; Inline = None }
+    /// Whether a message changed the document (the pointer, the view and the lists move all the time and change no element).  The selection alone is not a change of the document.
+    let changed (before: Model) (after: Model) : bool = after.Nodes <> before.Nodes || after.NextId <> before.NextId || after.Page <> before.Page
 
-    let canUndo (m: Model) : bool = History.canUndo m.History
-    let canRedo (m: Model) : bool = History.canRedo m.History
+    /// Whether a message ends the step in progress, so that the next change is a step of its own: another selection, another control in focus.
+    let endsStep (before: Model) (after: Model) (msg: Msg) : bool =
+        match msg with
+        | UiMsg (UiMsg.Focus _ | UiMsg.Blur) -> true
+        | _ -> not (changed before after) && after.Selected <> before.Selected
 
-    /// What a message changes in the document, as a step of the log: the pointer, the view and the lists move all the time and change no element.
-    let private recorded (env: Env) (m: Model) (msg: Msg) : Model =
-        let m' = step env m msg
-        if m'.Nodes = m.Nodes && m'.NextId = m.NextId && m'.Page = m.Page then
-            // another selection ends the step in progress (the next drag is another step)
-            (if m'.Selected <> m.Selected then { m' with History = closed m'.History } else m')
-        else
-            { m' with History = History.record (logKey m msg) (Replace ([ 0 ], snapshot m, snapshot m')) m.History }
+    let private restore (s: Snapshot) (m: Model) : Model =
+        { m with Nodes = s.Nodes; NextId = s.NextId; Selected = s.Selected; Page = s.Page; VariantOpen = false; Inline = None }
+
+    let canUndo (m: Model) : bool = m.CanUndo
+    let canRedo (m: Model) : bool = m.CanRedo
 
     let update (env: Env) (m: Model) (msg: Msg) : Model * Cmd<Msg> =
         match msg with
-        | Undo | Key "Undo" ->
-            (match History.undo shape [ snapshot m ] m.History with
-             | Some ([ s ], h) -> restore s h m
-             | _ -> m), Cmd.none
-        | Redo | Key "Redo" ->
-            (match History.redo shape [ snapshot m ] m.History with
-             | Some ([ s ], h) -> restore s h m
-             | _ -> m), Cmd.none
+        // the host takes the step out of its log and gives what it held back as `Restored`
+        | Undo | Key "Undo" | Redo | Key "Redo" -> m, Cmd.none
+        | Restored s -> restore s m, Cmd.none
         // the pointer and the focus move all the time and change no element: no log, no comparison
         | UiMsg u ->
             let m' = step env m msg
-            // another control gets the focus: what is typed next is a change of its own
             (match u with
              // the focus of an element on the surface is its selection (the keyboard walks the elements; assistive technology activates them)
              | UiMsg.Focus id when id.StartsWith "node-" ->
-                { m' with Selected = (match Numbers.parseInt (id.Substring 5) with Some n -> Doc.withGroup m'.Nodes [ n ] | None -> m'.Selected); History = closed m'.History }
-             | UiMsg.Focus _ | UiMsg.Blur -> { m' with History = closed m'.History }
+                { m' with Selected = (match Numbers.parseInt (id.Substring 5) with Some n -> Doc.withGroup m'.Nodes [ n ] | None -> m'.Selected) }
              | _ -> m'), Cmd.none
         | SurfaceMove _ | Wheel _ | SetMods _ | Resized _ | SurfaceLeave | ScrollCode _ | ScrollInspector _ | ScrollLayers _ -> step env m msg, Cmd.none
-        | _ -> recorded env m msg, Cmd.none
+        | _ -> step env m msg, Cmd.none

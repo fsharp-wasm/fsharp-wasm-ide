@@ -518,17 +518,24 @@ let main argv =
         let env = Nodes.env measuring
         let seed = fst (Model.init ())
         { seed with Nodes = [ for i in 1 .. count -> Model.newNode i (if i % 2 = 0 then KLabel else KButton) (float32 (i % 10) * 30.0f) (float32 (i / 10) * 30.0f) ]; NextId = count + 1; Selected = [] }
-    let withSteps (count: int) (steps: int) : Model =
-        let env = Nodes.env measuring
-        let mutable model = pageOf count
-        for i in 0 .. steps - 1 do
-            model <- fst (Model.update env model (MoveTo (1 + i % count, float32 i, 7.0f)))
-        model
+    // what the log holds after `steps` steps: the same calls as `App` makes (a Timeline over the document of `Page.historyRoot`, limit 200), on a page of `count` elements, moved `steps` times
+    let timelineLog (count: int) (steps: int) : int64 =
+        let start = pageOf count
+        retained (fun () ->
+            let doc = FSharp.Wasm.Graph.Doc(1)
+            let placed, _ = FSharp.Wasm.Info.Info.create doc (Page.historyRoot (Model.snapshot start))
+            let timeline = FSharp.Wasm.Graph.Timeline(doc)
+            timeline.Limit <- 200
+            let mutable model = start
+            for i in 0 .. steps - 1 do
+                model <- { model with Nodes = model.Nodes |> List.map (fun n -> if n.Id = 1 + i % count then { n with X = float32 i; Y = 7.0f } else n) }
+                let next = Page.historyRoot (Model.snapshot model)
+                timeline.Do("step", fun tx -> FSharp.Wasm.Info.Info.updateIn doc placed.Id next tx |> ignore) |> ignore
+            box (doc, timeline))
     for count in [ 6; 50; 200 ] do
         let steps = 200
-        let flat = retained (fun () -> box { withSteps count steps with History = FSharp.Wasm.Edit.History.create 200 })
-        let full = retained (fun () -> box (withSteps count steps))
-        printfn "measure: a page of %3d elements, %d steps of undo: the page %6d bytes, with the log %7d bytes, the log %7d bytes (%d per step)" count steps flat full (full - flat) ((full - flat) / int64 steps)
+        let log = timelineLog count steps - timelineLog count 0
+        printfn "measure: a page of %3d elements, %d steps of undo as a Timeline (patch, inverse and tape): the log %7d bytes (%d per step)" count steps log (log / int64 steps)
 
     // ---- the design as a document (step 2 of the widget graph) --------------------------------------------------------------
     // a file that the editor saved in the first format (tests/WidgetEditor.Session/fixtures) still opens, and what it says is what the model gets
@@ -554,19 +561,4 @@ let main argv =
         let undone = doc.Apply applied.Inverse
         check "and the inverse patch gives the page back" (Page.read doc placed.Id = Some (page, nodes) && undone.Patch.Ops.Length = 1)
     | None -> check "a file of the first format opens" false
-    let patchLog (count: int) (steps: int) : int64 =
-        let start = pageOf count
-        let doc = FSharp.Wasm.Graph.Doc(1)
-        let placed, _ = Page.create doc start.Page start.Nodes
-        retained (fun () ->
-            let log = ResizeArray<obj>()
-            let mutable nodes = start.Nodes
-            for i in 0 .. steps - 1 do
-                nodes <- nodes |> List.map (fun n -> if n.Id = 1 + i % count then { n with X = float32 i; Y = 7.0f } else n)
-                let _, a = Page.update doc placed.Id start.Page nodes
-                log.Add(box (a.Patch, a.Inverse))
-            box log)
-    for count in [ 6; 50; 200 ] do
-        let bytes = patchLog count 200
-        printfn "measure: a page of %3d elements, 200 steps as patches with their inverses: %7d bytes (%d per step)" count bytes (bytes / 200L)
     if failures > 0 then 1 else 0
