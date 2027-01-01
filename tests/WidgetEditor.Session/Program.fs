@@ -500,8 +500,73 @@ let main argv =
         let struct (buf, len) = Stage(text, 480.0f, 400.0f).Frame scene
         Array.sub buf 0 len
     let samples = [ for n in (m ()).Nodes -> n ] @ [ for k in Kind.all -> Model.newNode 99 k 10.0f 10.0f ]
-    let same = samples |> List.filter (fun n -> bytesOf (Nodes.widget measuring n) = bytesOf (Screen.view Screen.standard measuring (fun _ _ _ -> ValueNone) "" n.Id (Nodes.toElement n)))
+    let same = samples |> List.filter (fun n -> bytesOf (Nodes.widget measuring n) = bytesOf (Screen.view Screen.standard measuring (fun _ _ _ -> ValueNone) "" n.Id (Page.nodeToElement n)))
     check (sprintf "the screen as data draws every element of the page and one of each kind as the editor does (%d of %d frames equal)" same.Length samples.Length) (same.Length = samples.Length)
     let turned = { Model.newNode 98 KBox 10.0f 10.0f with Rotation = -30.0f; Opacity = 0.5f; Tone = 3 }
-    check "and a turned, faded element with a negative angle" (bytesOf (Nodes.widget measuring turned) = bytesOf (Screen.view Screen.standard measuring (fun _ _ _ -> ValueNone) "" 98 (Nodes.toElement turned)))
+    check "and a turned, faded element with a negative angle" (bytesOf (Nodes.widget measuring turned) = bytesOf (Screen.view Screen.standard measuring (fun _ _ _ -> ValueNone) "" 98 (Page.nodeToElement turned)))
+
+    // ---- a measure, not a check: what 200 steps of the undo log hold (2027-01-01: the baseline for moving the history onto Timeline) ------
+    let retained (build: unit -> obj) : int64 =
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect()
+        let before = GC.GetTotalMemory true
+        let keep = build ()
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect()
+        let after = GC.GetTotalMemory true
+        GC.KeepAlive keep
+        after - before
+    let pageOf (count: int) : Model =
+        let env = Nodes.env measuring
+        let seed = fst (Model.init ())
+        { seed with Nodes = [ for i in 1 .. count -> Model.newNode i (if i % 2 = 0 then KLabel else KButton) (float32 (i % 10) * 30.0f) (float32 (i / 10) * 30.0f) ]; NextId = count + 1; Selected = [] }
+    let withSteps (count: int) (steps: int) : Model =
+        let env = Nodes.env measuring
+        let mutable model = pageOf count
+        for i in 0 .. steps - 1 do
+            model <- fst (Model.update env model (MoveTo (1 + i % count, float32 i, 7.0f)))
+        model
+    for count in [ 6; 50; 200 ] do
+        let steps = 200
+        let flat = retained (fun () -> box { withSteps count steps with History = FSharp.Wasm.Edit.History.create 200 })
+        let full = retained (fun () -> box (withSteps count steps))
+        printfn "measure: a page of %3d elements, %d steps of undo: the page %6d bytes, with the log %7d bytes, the log %7d bytes (%d per step)" count steps flat full (full - flat) ((full - flat) / int64 steps)
+
+    // ---- the design as a document (step 2 of the widget graph) --------------------------------------------------------------
+    // a file that the editor saved in the first format (tests/WidgetEditor.Session/fixtures) still opens, and what it says is what the model gets
+    let old = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "v1-signin.json"))
+    check "the first format is still the first format (a file of `nodes`, version 1)" (old.Contains "\"nodes\"" && old.Contains "\"version\": 1")
+    match Persist.documentOfJson old with
+    | Some (page, nodes) ->
+        check "a file of the first format opens: the page and its elements" (page = Vec2.create 420.0f 360.0f && nodes.Length = 6 && (nodes |> List.mapi (fun i n -> n.Id = i + 1) |> List.forall id))
+        check "and the first element is the box that was saved (24, 24, 360 x 304)" (match nodes with n :: _ -> n.Kind = KBox && n.X = 24.0f && n.Y = 24.0f && n.W = 360.0f && n.H = 304.0f | [] -> false)
+        let saved = Persist.documentToJson page nodes
+        check "it is saved in the new format (a root element, version 2)" (saved.Contains "\"root\"" && saved.Contains "\"version\": 2" && not (saved.Contains "\"nodes\""))
+        check "and the new format opens as the same page and the same elements" (Persist.documentOfJson saved = Some (page, nodes))
+        check "an older editor's clipboard format is what is copied (so that it can be pasted there)" ((Persist.clipboardJson nodes).Contains "\"nodes\"" && Persist.nodesOfJson (Persist.clipboardJson nodes) = Some nodes)
+        check "a paste of the new format gives the elements too" (Persist.nodesOfJson saved = Some nodes)
+        printfn "measure: the saved page of %d elements: first format %d bytes, new format %d bytes" nodes.Length old.Length saved.Length
+        // the same page as nodes of a document: read back equal; a change of one element is a patch of a few operations, and the inverse undoes it
+        let doc = FSharp.Wasm.Graph.Doc(1)
+        let placed, _ = Page.create doc page nodes
+        check "the design as nodes of a document reads back as the same page and elements" (Page.read doc placed.Id = Some (page, nodes))
+        let moved = nodes |> List.mapi (fun i n -> if i = 2 then { n with X = n.X + 40.0f } else n)
+        let _, applied = Page.update doc placed.Id page moved
+        check "one element moved is a patch of one operation, and the document holds the moved page" (applied.Patch.Ops.Length = 1 && Page.read doc placed.Id = Some (page, moved))
+        let undone = doc.Apply applied.Inverse
+        check "and the inverse patch gives the page back" (Page.read doc placed.Id = Some (page, nodes) && undone.Patch.Ops.Length = 1)
+    | None -> check "a file of the first format opens" false
+    let patchLog (count: int) (steps: int) : int64 =
+        let start = pageOf count
+        let doc = FSharp.Wasm.Graph.Doc(1)
+        let placed, _ = Page.create doc start.Page start.Nodes
+        retained (fun () ->
+            let log = ResizeArray<obj>()
+            let mutable nodes = start.Nodes
+            for i in 0 .. steps - 1 do
+                nodes <- nodes |> List.map (fun n -> if n.Id = 1 + i % count then { n with X = float32 i; Y = 7.0f } else n)
+                let _, a = Page.update doc placed.Id start.Page nodes
+                log.Add(box (a.Patch, a.Inverse))
+            box log)
+    for count in [ 6; 50; 200 ] do
+        let bytes = patchLog count 200
+        printfn "measure: a page of %3d elements, 200 steps as patches with their inverses: %7d bytes (%d per step)" count bytes (bytes / 200L)
     if failures > 0 then 1 else 0

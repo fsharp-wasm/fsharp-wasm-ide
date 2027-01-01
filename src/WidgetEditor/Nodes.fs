@@ -7,8 +7,6 @@ open FSharp.Graphics.Scene
 open FSharp.Graphics.SceneDsl
 open FSharp.Graphics.Icons
 open FSharp.Gui
-open FSharp.Wasm.Graph
-open FSharp.Wasm.Info
 
 /// How an element looks: the widget of the toolkit it stands for, built the way the exported code builds it.
 module Nodes =
@@ -53,19 +51,6 @@ module Nodes =
         | KIcon ->
             let icon = match Lucide.tryFind n.Text with Some i -> i | None -> Lucide.circleHelp
             IconScene.view n.W (tone th n.Tone) icon
-
-    /// The element as data: an `Info.Element` of the kinds that `FSharp.Gui.Screen` draws (docs/widget-graph.md of the GUI).  What the surface does with an element (`X`, `Y`, `Locked`, `Hidden`, `Group`) is the editor's and goes along,
-    /// so that nothing is lost on the way to a document; what the toolkit draws is the rest.  The id is the node's place in its document, not a property.
-    let toElement (n: Node) : Element =
-        let kind =
-            match n.Kind with
-            | KButton -> "ui.button" | KLabel -> "ui.label" | KHeading -> "ui.heading" | KToggle -> "ui.toggle" | KCheck -> "ui.check" | KSlider -> "ui.slider"
-            | KText -> "ui.text" | KProgress -> "ui.progress" | KCard -> "ui.card" | KDivider -> "ui.divider" | KBox -> "ui.box" | KIcon -> "ui.icon"
-        let num (v: float32) = Num(float v)
-        Element.leaf kind
-            [ "text", Atom.Text n.Text; "variant", Atom.Text (Model.variantName n.Variant); "on", Bool n.On; "value", num n.Value
-              "x", num n.X; "y", num n.Y; "w", num n.W; "h", num n.H; "fontSize", num n.FontSize; "rotation", num n.Rotation; "opacity", num n.Opacity
-              "tone", Num(float n.Tone); "radius", num n.Radius; "locked", Bool n.Locked; "hidden", Bool n.Hidden; "group", Num(float n.Group) ]
 
     /// How big the element is: what it shows, or the width and height it was given.  Never smaller than a pointer can pick.
     let size (ui: Ui<Msg>) (n: Node) : Vec2 =

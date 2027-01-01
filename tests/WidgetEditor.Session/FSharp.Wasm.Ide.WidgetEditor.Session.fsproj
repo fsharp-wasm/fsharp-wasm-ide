@@ -13,5 +13,6 @@
     <ProjectReference Include="../../src/WidgetEditor/FSharp.Wasm.Ide.WidgetEditor.fsproj" />
     <PackageReference Include="FSharp.Graphics.Render" />
     <PackageReference Include="FSharp.Graphics.Host" />
+    <None Include="fixtures/v1-signin.json" CopyToOutputDirectory="PreserveNewest" Link="v1-signin.json" />
   </ItemGroup>
 </Project>
