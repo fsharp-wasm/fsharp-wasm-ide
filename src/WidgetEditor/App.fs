@@ -52,6 +52,8 @@ type App(text: ITextEngine, effects: Effects) =
         root <- (fst (Info.create doc (Page.historyRoot (Model.snapshot m)))).Id
         timeline <- Timeline(doc)
         timeline.Limit <- 200
+        // the tape of a session keeps every step: a long one would grow without end; twice the undo is plenty to read what happened to a node
+        timeline.TapeLimit <- 400
         docSelected <- m.Selected
 
     do

@@ -526,12 +526,14 @@ let main argv =
             let placed, _ = FSharp.Wasm.Info.Info.create doc (Page.historyRoot (Model.snapshot start))
             let timeline = FSharp.Wasm.Graph.Timeline(doc)
             timeline.Limit <- 200
+            timeline.TapeLimit <- 400
             let mutable model = start
             for i in 0 .. steps - 1 do
                 model <- { model with Nodes = model.Nodes |> List.map (fun n -> if n.Id = 1 + i % count then { n with X = float32 i; Y = 7.0f } else n) }
                 let next = Page.historyRoot (Model.snapshot model)
                 timeline.Do("step", fun tx -> FSharp.Wasm.Info.Info.updateIn doc placed.Id next tx |> ignore) |> ignore
             box (doc, timeline))
+    printfn "measure: a page of 200 elements, 1000 steps (limit 200 for undo, 400 for the tape): the log %d bytes" (timelineLog 200 1000 - timelineLog 200 0)
     for count in [ 6; 50; 200 ] do
         let steps = 200
         let log = timelineLog count steps - timelineLog count 0
