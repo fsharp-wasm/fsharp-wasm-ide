@@ -493,4 +493,15 @@ let main argv =
     shot "editor-14-light-design"
     check "T designs in the light theme" (not (m ()).DarkDesign)
     typed "t"
+
+    // ---- the screen as data: the elements drawn by FSharp.Gui.Screen are the elements as the editor draws them ------------------
+    let measuring : Ui<Msg> = { Theme = Theme.dark; Text = text; State = UiState.empty; Time = 0.0f; Lift = UiMsg; Send = ignore }
+    let bytesOf (scene: Scene) : byte[] =
+        let struct (buf, len) = Stage(text, 480.0f, 400.0f).Frame scene
+        Array.sub buf 0 len
+    let samples = [ for n in (m ()).Nodes -> n ] @ [ for k in Kind.all -> Model.newNode 99 k 10.0f 10.0f ]
+    let same = samples |> List.filter (fun n -> bytesOf (Nodes.widget measuring n) = bytesOf (Screen.view Screen.standard measuring (fun _ _ _ -> ValueNone) "" n.Id (Nodes.toElement n)))
+    check (sprintf "the screen as data draws every element of the page and one of each kind as the editor does (%d of %d frames equal)" same.Length samples.Length) (same.Length = samples.Length)
+    let turned = { Model.newNode 98 KBox 10.0f 10.0f with Rotation = -30.0f; Opacity = 0.5f; Tone = 3 }
+    check "and a turned, faded element with a negative angle" (bytesOf (Nodes.widget measuring turned) = bytesOf (Screen.view Screen.standard measuring (fun _ _ _ -> ValueNone) "" 98 (Nodes.toElement turned)))
     if failures > 0 then 1 else 0

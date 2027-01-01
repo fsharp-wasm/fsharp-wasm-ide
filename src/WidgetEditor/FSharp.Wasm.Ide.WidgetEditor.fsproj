@@ -25,6 +25,8 @@
   <ItemGroup>
     <PackageReference Include="FSharp.Wasm.Data" />
     <PackageReference Include="FSharp.Wasm.Edit" />
+    <PackageReference Include="FSharp.Gui.Screen" />
+    <PackageReference Include="FSharp.Wasm.Info" />
     <PackageReference Include="FSharp.Wasm.Icons" />
     <PackageReference Include="FSharp.Graphics.Icons" />
     <PackageReference Include="FSharp.Graphics.Interact" />

@@ -5,6 +5,9 @@ All notable changes to this repository are documented here (newest first).
 ## [Unreleased]
 
 ### Added
+- 2027-01-01: `Nodes.toElement`: an element of the design as an `Info.Element` of the kinds of `FSharp.Gui.Screen`; the session test checks that the screen as data draws 18 frames (the page and one of each kind) and a turned, faded element **byte for byte** as `Nodes.widget` does (step 1 of the widget graph, gui docs/widget-graph.md). The editor still draws with its own code until it has moved.
+
+### Added
 - **The editor as a design tool** (2026-12-07). Every action can be reached more than one way, and every way says about the others: the toolbar, the right-button menu, the command palette (Ctrl+K, type what you want to do), the keys
   (`?` lists them all, grouped), the inspector, the status bar. One list of 46 commands (`Commands.fs`: Edit 16, Arrange 12, View 10, File 6, Help 2) drives all of them, so a command added there is in every place at once, with its
   key shown, disabled when it does not apply, and checked when it is a switch.
