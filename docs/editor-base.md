@@ -108,4 +108,5 @@ The bytes of the newsletter's snapshot log (step 2 prints them first); that the 
 | 5 the SCADA designer | **does not exist**; a new project if asked | — |
 
 Measured with the page test (Chromium, compiler 0.2.10, local feed): 119 checks before and after steps 1 to 3 (identical output), 123 after 4b (119 identical, 4 new).  The module of the designer: 626 815 bytes before step 3, 629 991 after it, 711 712 after 4a and 748 413 after 4b (Info, Graph, Store and the IndexedDB store come in).
+**Compressed** (Node `zlib`, 2027-01-02; the module as a server sends it): before steps 4a and 4b 629 991 bytes raw, 192 465 gzip (level 9), 148 357 brotli; after them 748 413 raw, 216 034 gzip, 165 601 brotli: **+19 % raw, +12.2 % gzip, +11.6 % brotli**.  The added code compresses better than the old (Info, Graph and Store are code of a kind the module already had), so what a person downloads grows by about 24 KB gzipped.
 **Left for after the platform round:** the widget editor takes `Info.ElementJson` for its file (it keeps a private copy until the packages carry it), and the pinned legs of the newsletter turn green with the round's `FwVersion`.
