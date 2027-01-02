@@ -72,3 +72,26 @@ Steps 2 to 4 are in the newsletter repository: **its session owns it** (the coor
 ## 5. Not measured
 
 The bytes of the newsletter's snapshot log (step 2 prints them first); that the widget editor's inspector can be generated from a schema without a change of the screen (step 1 checks it by screenshot, as AGENTS.md 13 asks); whether other applications hold an editing model of their own (`teach`, `logistic` and the workflow editor were not read for this page).
+
+## 6. Step 4 characterised: the newsletter's file and its library (2027-01-02)
+
+**The file** (`Codec.fs`, 68 lines): `{ "format": "fsharp-wasm-newsletter/1", "document": { name, subject, preheader, lang, blocks: [ { type, <the fields that the kind uses> } ] }, "profile": ... }`.  Blocks carry **no id** (renumbered 1..n on load: `NextId = blocks.Length + 1`), the fields written are those of the kind's schema (the codec reads `fieldsOf`: since step 1 this is the schema's keys), numbers are clamped on load, a block of an unknown type is skipped and the rest kept, a file without `profile` gets the default.  The format says its kind and a "1" in one string; there is **no envelope and no version field**.
+
+**The library** (`Projects.fs`, 126 lines, pure): an **index** (`Meta`: id, name, subject, block count, created, modified; ids `p1`, `p2` ..., the next one above the largest in use) under the key `fsharp-wasm-newsletter/projects`, each project under `fsharp-wasm-newsletter/project/<id>`, and the **single project of older versions** under `fsharp-wasm-newsletter/project` (`legacyKey`, migrated on `Boot`).  The host (`NewsletterDesigner.fs`) carries out `Save`, `SaveIndex`, `Load` and `Erase` on `Browser.Storage.Local` **directly**; the time comes from the host (`Saved(id, now)`).
+
+**What exists twice with the core** (`FSharp.Wasm.Store`, 662 lines, core docs/store.md, used by the accounting page and the SaaS demo):
+
+| the newsletter | `FSharp.Wasm.Store` |
+|---|---|
+| keys under `fsharp-wasm-newsletter/...` in `localStorage` only | `Store.prefixed "fsharp-wasm-newsletter/" inner` over **memory, localStorage, IndexedDB, files, SurrealDB**, chosen by the page's address (`Browser.Stores.ofLocation`) |
+| `"format": "fsharp-wasm-newsletter/1"`, no version | `Envelope.wrap kind version` / `unwrap`: a text of another kind or a newer version is refused with a reason, not guessed at |
+| saves on each commit of the model (the host answers `Save`) | `Autosaver` (a quiet moment, never longer than a maximum wait), `Document` (nothing is saved before the load has answered; a refused text is kept as `<key>.refused`) |
+| errors of `localStorage` (full, private window) not handled: the host would throw | every operation answers `Result`; `Store.unavailable reason` |
+| the library is an index plus a key per project | the same shape (a document per key); the index is the newsletter's own |
+
+**Proposal for step 4** (two commits, each with the proofs named):
+
+1. **The file as an envelope and an `Info` document**: `Envelope.wrap "fsharp-wasm-newsletter" 2 <the document as an element tree>`, with **version 1 readable** (a test opens a file saved by the old codec, including the fixtures of `Tests.fs` and a file without `profile`); the project is an `Info.Element` (`issue` over `block` elements over the schema's keys, and the profile).  Proof: the suite, the goldens of the email and the web page (same bytes), an old-file fixture.
+2. **The library on `Store`** (`Store.prefixed`, `Browser.Stores.ofLocation`): `Save`/`Load`/`Erase` become store operations; the index stays the newsletter's.  Proof: the page test (`tests/e2e/designer.mjs`, 119 checks, identical), a project saved by the **old** build opens in the new one (a localStorage fixture in the e2e), the legacy key still migrates.  First gain for a person: `?store=indexeddb` works (documents of many megabytes), and a full `localStorage` no longer stops the designer.
+
+**Not decided here**: whether the history moves with the file (step 2 is closed: it stays `Edit.History` while the model is a value), and whether the library's index should be a document of the store (a list of names) rather than the newsletter's `Meta` list: it is small and its own, and stays.
