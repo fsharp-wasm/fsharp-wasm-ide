@@ -95,3 +95,17 @@ The bytes of the newsletter's snapshot log (step 2 prints them first); that the 
 2. **The library on `Store`** (`Store.prefixed`, `Browser.Stores.ofLocation`): `Save`/`Load`/`Erase` become store operations; the index stays the newsletter's.  Proof: the page test (`tests/e2e/designer.mjs`, 119 checks, identical), a project saved by the **old** build opens in the new one (a localStorage fixture in the e2e), the legacy key still migrates.  First gain for a person: `?store=indexeddb` works (documents of many megabytes), and a full `localStorage` no longer stops the designer.
 
 **Not decided here**: whether the history moves with the file (step 2 is closed: it stays `Edit.History` while the model is a value), and whether the library's index should be a document of the store (a list of names) rather than the newsletter's `Meta` list: it is small and its own, and stays.
+
+## 7. Status, 2027-01-02
+
+| step | state | where |
+|---|---|---|
+| 1 kind table with a field schema in `Info` | **done**: `Info.Schema` (core e201b91); the newsletter's inspector reads it (goldens: the same bytes) | newsletter 4e85f2c to 51a6b1b |
+| 2 the newsletter's history on `Timeline` | **not done, on purpose**: a pure model of values with a log bounded at 100 steps (872 bytes a step on a 10-block issue) stays on `Edit.History` (core `histories.md` sec. 9 and 11); it moves when its model is a `Doc` | core 926cc1c |
+| 3 the newsletter's loop on `FSharp.Wasm.Elmish` | **done**: page test 119 checks identical; the last application of `Browser.Elmish.Core` | newsletter bfad24a |
+| 4a the file as an envelope of an element tree | **done**: `Envelope` version 2 over `Info.ElementJson` (core 0bf32d0); the first format still opens (two files written by the old codec as literals); a newer version or another kind is refused with the reason | newsletter 207b312 |
+| 4b the library on `Store` | **done**: the host uses `Browser.Stores.ofLocation ""` (the old keys are the keys); a store that fails is told to the person; `?store=indexeddb` works (page test: survives a reload, nothing in localStorage) | newsletter 48c36a0 |
+| 5 the SCADA designer | **does not exist**; a new project if asked | — |
+
+Measured with the page test (Chromium, compiler 0.2.10, local feed): 119 checks before and after steps 1 to 3 (identical output), 123 after 4b (119 identical, 4 new).  The module of the designer: 626 815 bytes before step 3, 629 991 after it, 711 712 after 4a and 748 413 after 4b (Info, Graph, Store and the IndexedDB store come in).
+**Left for after the platform round:** the widget editor takes `Info.ElementJson` for its file (it keeps a private copy until the packages carry it), and the pinned legs of the newsletter turn green with the round's `FwVersion`.
