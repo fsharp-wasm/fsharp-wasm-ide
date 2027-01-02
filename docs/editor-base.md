@@ -6,7 +6,7 @@ Issue: fsharp-wasm-ide#14 (*the SCADA designer and the newsletter editor on the 
 
 | | widget editor (`fsharp-wasm-ide`) | newsletter designer (`fsharp-wasm-newsletter`) | "SCADA designer" (`fsharp-wasm-scada`) |
 |---|---|---|---|
-| **exists?** | yes: 2485 lines in 11 files | yes: `Newsletter.Core` 1 400 lines (`Studio.fs` 537, `Render.fs` 235, `Model.fs` 205, `Projects.fs` 126, `Profile.fs` 123 ...) and `Newsletter.Designer` 680 (`View.fs` 603) | **no**.  `Mimic` (400 lines) draws equipment (motor, pump, conveyor, crusher) **in code**; `Hmi` (318) and `ControlRoom` (458) are pages made by code; nothing edits a screen, nothing is saved, nothing is undone.  `fsharp-wasm-scada/AGENTS.md` names no designer |
+| **exists?** | yes: 2485 lines in 11 files | yes: `Newsletter.Core` 1 533 lines (`Studio.fs` 537, `Render.fs` 235, `Model.fs` 205, `Projects.fs` 126, `Profile.fs` 123 ...) and `Newsletter.Designer` 680 (`View.fs` 603) | **no**.  `Mimic` (400 lines) draws equipment (motor, pump, conveyor, crusher) **in code**; `Hmi` (318) and `ControlRoom` (458) are pages made by code; nothing edits a screen, nothing is saved, nothing is undone.  `fsharp-wasm-scada/AGENTS.md` names no designer |
 | what is edited | a page of elements placed at `X, Y, W, H` (12 kinds) | a list of blocks in an email (9 kinds), a profile (brand, colours) | (nothing) |
 | the item | `Node`: 16 fields, flat | `Block`: 13 fields (`Text`, `Text2`, `Url`, `Alt`, `Link`, `Align`, `Level`, `Size`, `Variant`), **flat list, no children**; `Document { Blocks; NextId ... }` | |
 | ids | `Node.Id: int` (renumbered 1..n on open) | `Block.Id: int`, `Document.NextId` | |
