@@ -732,7 +732,7 @@ module Model =
         match msg with
         | UiMsg u -> { m with Ui = UiState.update m.Ui u }
         // they act on the log, not on the elements: `update` answers them before a step is taken
-        | Undo | Redo -> m
+        | Undo | Redo | Restored _ -> m
         | SaveFile | CopyCode | CopyJson | OpenFile | PasteDocument -> m
         | Resized size ->
             let m1 = { m with Surface = size }
